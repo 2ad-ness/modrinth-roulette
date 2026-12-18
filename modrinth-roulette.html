@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modrinth Roulette — Discover Random Minecraft Mods</title>
+  <meta name="description" content="A sleek, live random mod explorer powered by the Modrinth API." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Space Grotesk (Display), Inter (Body), JetBrains Mono (Stats/Data) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0d0f12',
+            surface: '#14171c',
+            modrinth: {
+              DEFAULT: '#1bd96a',
+              hover: '#17c25e',
+              glow: 'rgba(27, 217, 106, 0.25)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #0d0f12;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+
+    /* Ambient floating gradient orbs */
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.45;
+      will-change: transform;
+    }
+
+    @keyframes floatSlow1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(40px, -30px) scale(1.08); }
+    }
+    @keyframes floatSlow2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-35px, 40px) scale(1.12); }
+    }
+    @keyframes floatSlow3 {
+      0%, 100% { transform: translate(0, 0) scale(0.95); }
+      50% { transform: translate(25px, 25px) scale(1.05); }
+    }
+
+    .orb-1 {
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(27, 217, 106, 0.35) 0%, rgba(27, 217, 106, 0) 70%);
+      top: -160px;
+      left: 50%;
+      margin-left: -260px;
+      animation: floatSlow1 16s ease-in-out infinite;
+    }
+    .orb-2 {
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, rgba(20, 184, 166, 0.25) 0%, rgba(20, 184, 166, 0) 70%);
+      bottom: -120px;
+      right: -80px;
+      animation: floatSlow2 20s ease-in-out infinite;
+    }
+    .orb-3 {
+      width: 360px;
+      height: 360px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.16) 0%, rgba(59, 130, 246, 0) 70%);
+      bottom: 10%;
+      left: -100px;
+      animation: floatSlow3 18s ease-in-out infinite;
+    }
+
+    /* Subtle grid background texture */
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 35%, #000 30%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 35%, #000 30%, transparent 100%);
+    }
+
+    /* Glassmorphism surface */
+    .glass-card {
+      background: linear-gradient(165deg, rgba(24, 28, 34, 0.84) 0%, rgba(16, 19, 24, 0.90) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:
+        0 24px 60px -15px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Skeleton shimmer */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.04) 25%,
+        rgba(255, 255, 255, 0.09) 50%,
+        rgba(255, 255, 255, 0.04) 75%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.6s infinite ease-in-out;
+    }
+
+    /* Card reveal animation */
+    @keyframes cardReveal {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .reveal-mod {
+      animation: cardReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Dice spin micro-interaction */
+    @keyframes diceRoll {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.15); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .spin-dice {
+      animation: diceRoll 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Subtle hover glow on primary CTA */
+    .cta-emerald {
+      background: linear-gradient(135deg, #1bd96a 0%, #10b981 100%);
+      box-shadow: 0 10px 28px -6px rgba(27, 217, 106, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cta-emerald:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px -6px rgba(27, 217, 106, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+    }
+    .cta-emerald:active:not(:disabled) {
+      transform: translateY(0px) scale(0.98);
+    }
+    .cta-emerald:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* Keyboard keycap styling */
+    .kbd-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding: 0.15rem 0.42rem;
+      border-radius: 0.375rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    /* Hide scrollbar for gallery strip cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-modrinth/30 selection:text-white">
+
+  <!-- Ambient Background Layers -->
+  <div class="fixed inset-0 bg-grid pointer-events-none z-0"></div>
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <div class="ambient-orb orb-3"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="relative z-10 flex-1 flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+    <!-- Top Header / Brand -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
+      <div class="flex items-center gap-3">
+        <!-- Custom Modrinth-inspired Emblem SVG -->
+        <div class="w-10 h-10 rounded-xl bg-modrinth/15 border border-modrinth/30 flex items-center justify-center shadow-[0_0_24px_rgba(27,217,106,0.2)]">
+          <svg class="w-6 h-6 text-modrinth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-xl sm:text-2xl tracking-tight text-white flex items-center gap-2">
+            Modrinth <span class="text-modrinth">Roulette</span>
+          </h1>
+          <p class="text-xs text-zinc-400">Live random Minecraft mod discovery</p>
+        </div>
+      </div>
+
+      <!-- Status Indicator -->
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <div id="api-status-badge" class="glass-pill px-3 py-1.5 rounded-full flex items-center gap-2 text-xs font-medium text-zinc-300">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-modrinth animate-pulse shadow-[0_0_8px_#1bd96a]"></span>
+          <span id="status-text">Live API</span>
+        </div>
+        <div id="roll-counter" class="glass-pill px-3 py-1.5 rounded-full text-xs font-mono text-zinc-400 hidden sm:flex items-center gap-1.5">
+          <span>Rolls:</span>
+          <span id="roll-count-num" class="text-white font-semibold">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Compact Filter Bar -->
+    <section aria-label="Filters" class="mb-6 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Loader Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5" id="loader-filters">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mr-1.5 hidden sm:inline">Loader</span>
+          <button data-loader="any" class="filter-loader-btn active px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-modrinth/50 bg-modrinth/15 text-modrinth">Any</button>
+          <button data-loader="fabric" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Fabric</button>
+          <button data-loader="forge" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Forge</button>
+          <button data-loader="neoforge" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">NeoForge</button>
+          <button data-loader="quilt" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Quilt</button>
+        </div>
+
+        <!-- Sort / Vibe Selector -->
+        <div class="flex items-center gap-2">
+          <label for="vibe-select" class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 hidden sm:inline">Vibe</label>
+          <div class="relative">
+            <select id="vibe-select" class="appearance-none glass-pill text-xs font-medium text-zinc-200 pl-3 pr-8 py-1.5 rounded-full focus:outline-none focus:border-modrinth/50 cursor-pointer hover:bg-white/[0.08] transition-colors">
+              <option value="chaos" class="bg-[#14171c] text-white">Total Chaos</option>
+              <option value="popular" class="bg-[#14171c] text-white">Popular Hits</option>
+              <option value="gems" class="bg-[#14171c] text-white">Hidden Gems</option>
+              <option value="newest" class="bg-[#14171c] text-white">Brand New</option>
+            </select>
+            <svg class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Mod Showcase Card Container -->
+    <main class="flex-1 flex flex-col justify-center">
+      <div id="mod-card-wrapper" class="relative w-full">
+
+        <!-- Skeleton Loading State -->
+        <div id="skeleton-card" class="glass-card rounded-3xl p-6 sm:p-8 overflow-hidden">
+          <div class="flex flex-col sm:flex-row gap-6">
+            <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl skeleton shrink-0"></div>
+            <div class="flex-1 space-y-3 py-1">
+              <div class="h-7 w-2/3 rounded-lg skeleton"></div>
+              <div class="h-4 w-1/3 rounded-md skeleton"></div>
+              <div class="space-y-2 pt-2">
+                <div class="h-4 w-full rounded-md skeleton"></div>
+                <div class="h-4 w-5/6 rounded-md skeleton"></div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
+            <div class="h-16 rounded-2xl skeleton"></div>
+            <div class="h-16 rounded-2xl skeleton"></div>
+            <div class="h-16 rounded-2xl skeleton"></div>
+            <div class="h-16 rounded-2xl skeleton"></div>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-6">
+            <div class="h-6 w-20 rounded-full skeleton"></div>
+            <div class="h-6 w-24 rounded-full skeleton"></div>
+            <div class="h-6 w-16 rounded-full skeleton"></div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 mt-8 pt-6 border-t border-white/10">
+            <div class="h-12 w-full sm:w-48 rounded-xl skeleton"></div>
+            <div class="h-12 w-full sm:w-36 rounded-xl skeleton"></div>
+          </div>
+        </div>
+
+        <!-- Actual Mod Card (populated dynamically) -->
+        <article id="mod-card" class="hidden glass-card rounded-3xl overflow-hidden relative group">
+
+          <!-- Subtle Banner / Featured Gallery Backdrop -->
+          <div id="mod-banner-container" class="hidden relative h-40 sm:h-48 w-full overflow-hidden border-b border-white/[0.06]">
+            <img id="mod-banner-img" src="" alt="Mod featured banner" class="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#14171c] via-[#14171c]/45 to-transparent"></div>
+            <div class="absolute top-3 right-3 glass-pill px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider text-zinc-200">
+              Featured Preview
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-8">
+            <!-- Header: Icon + Title + Author + Description -->
+            <div class="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-6">
+              <!-- Mod Icon -->
+              <div id="mod-icon-wrap" class="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 border border-white/10 bg-[#0d0f12] shadow-xl flex items-center justify-center relative">
+                <img id="mod-icon" src="" alt="" class="w-full h-full object-cover hidden" />
+                <div id="mod-icon-fallback" class="w-full h-full flex items-center justify-center font-display font-bold text-3xl sm:text-4xl text-white select-none"></div>
+              </div>
+
+              <!-- Title & Meta -->
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span id="mod-client-server" class="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/10"></span>
+                  <span id="mod-id-chip" class="text-[11px] font-mono text-zinc-500"></span>
+                </div>
+                <h2 id="mod-title" class="font-display font-bold text-2xl sm:text-3xl text-white tracking-tight leading-tight break-words"></h2>
+                <p class="text-sm text-zinc-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                  <span>by</span>
+                  <a id="mod-author-link" href="#" target="_blank" rel="noopener noreferrer" class="text-modrinth hover:underline font-medium inline-flex items-center gap-1">
+                    <span id="mod-author"></span>
+                    <svg class="w-3 h-3 opacity-75" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                  </a>
+                </p>
+                <p id="mod-description" class="text-sm sm:text-[15px] text-zinc-300 leading-relaxed mt-3.5"></p>
+              </div>
+            </div>
+
+            <!-- Key Stats Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
+              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
+                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-modrinth" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  Downloads
+                </span>
+                <span id="stat-downloads" class="font-mono font-semibold text-lg text-white"></span>
+              </div>
+
+              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
+                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                  </svg>
+                  Followers
+                </span>
+                <span id="stat-followers" class="font-mono font-semibold text-lg text-white"></span>
+              </div>
+
+              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
+                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Updated
+                </span>
+                <span id="stat-updated" class="font-mono font-semibold text-sm sm:text-base text-white mt-0.5 truncate"></span>
+              </div>
+
+              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
+                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  License
+                </span>
+                <span id="stat-license" class="font-mono font-semibold text-sm sm:text-base text-white mt-0.5 truncate"></span>
+              </div>
+            </div>
+
+            <!-- Tags: Loaders & Categories -->
+            <div class="mt-6 flex flex-col gap-2.5">
+              <div id="mod-tags" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+
+            <!-- Gallery Strip (if multiple images exist) -->
+            <div id="mod-gallery-strip-wrap" class="hidden mt-6">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mb-2">Gallery Previews</div>
+              <div id="mod-gallery-strip" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 mt-7 pt-6 border-t border-white/[0.08]">
+              <a id="btn-view-modrinth" href="#" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-obsidian font-semibold text-sm hover:bg-zinc-200 active:scale-[0.98] transition-all shadow-lg">
+                <span>View on Modrinth</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+
+              <button id="btn-copy-link" type="button"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-zinc-200 font-medium text-sm active:scale-[0.98] transition-all">
+                <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Copy Link</span>
+              </button>
+
+              <div class="hidden sm:flex items-center gap-2 ml-auto text-xs text-zinc-500">
+                <span>Latest MC:</span>
+                <span id="mod-latest-mc" class="font-mono text-zinc-300 bg-white/[0.05] px-2 py-0.5 rounded-md border border-white/[0.08]"></span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Primary Roll CTA -->
+      <div class="mt-7 sm:mt-8 flex flex-col items-center gap-3">
+        <button id="btn-roll" type="button"
+          class="cta-emerald w-full sm:w-auto min-w-[260px] px-8 py-4 rounded-2xl text-obsidian font-display font-bold text-base sm:text-lg flex items-center justify-center gap-3 select-none">
+          <svg id="dice-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Roll Another Mod</span>
+        </button>
+
+        <p class="text-xs text-zinc-500 flex items-center gap-2">
+          <span>Press</span>
+          <kbd class="kbd-chip text-zinc-300">Space</kbd>
+          <span>or</span>
+          <kbd class="kbd-chip text-zinc-300">R</kbd>
+          <span>to roll instantly</span>
+        </p>
+      </div>
+    </main>
+
+    <!-- Collapsible Recent Rolls History Tray -->
+    <section id="history-section" class="mt-10 hidden">
+      <button id="history-toggle" type="button" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl glass-pill text-xs font-medium text-zinc-300 hover:text-white transition-colors">
+        <span class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-modrinth" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Recent Rolls</span>
+          <span id="history-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-zinc-200">0</span>
+        </span>
+        <svg id="history-chevron" class="w-4 h-4 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="history-tray" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-10 pt-4 text-center text-[11px] text-zinc-600 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">
+      <span>Powered by the public <a href="https://docs.modrinth.com/" target="_blank" rel="noopener noreferrer" class="text-zinc-400 hover:text-modrinth transition-colors">Modrinth API v2</a></span>
+      <span class="hidden sm:inline">•</span>
+      <span>Not affiliated with Modrinth or Mojang</span>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+    <div class="glass-card px-4 py-2.5 rounded-full flex items-center gap-2.5 shadow-2xl border border-modrinth/30">
+      <svg id="toast-icon" class="w-4 h-4 text-modrinth" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-msg" class="text-xs font-medium text-white">Link copied to clipboard!</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Modrinth Roulette — Live Random Minecraft Mod Explorer
+     * Uses public Modrinth API v2: https://api.modrinth.com/v2/search
+     */
+
+    const API_BASE = 'https://api.modrinth.com/v2/search';
+
+    // Curated offline fallback mods in case of rate-limit or network loss
+    const FALLBACK_MODS = [
+      {
+        project_id: 'AANobbMI',
+        slug: 'sodium',
+        title: 'Sodium',
+        author: 'jellysquid3',
+        description: 'The fastest and most compatible rendering optimization mod for Minecraft, greatly improving frame rates and reducing micro-stutter.',
+        downloads: 68500000,
+        follows: 42100,
+        date_modified: '2026-11-18T10:00:00Z',
+        license: 'LGPL-3.0-only',
+        categories: ['fabric', 'neoforge', 'optimization'],
+        client_side: 'required',
+        server_side: 'unsupported',
+        icon_url: 'https://cdn.modrinth.com/data/AANobbMI/icon.png',
+        versions: ['1.21.4', '1.21.1', '1.20.4'],
+        featured_gallery: null,
+        gallery: []
+      },
+      {
+        project_id: 'LNytGWDc',
+        slug: 'create',
+        title: 'Create',
+        author: 'simibubi',
+        description: 'Aesthetic Technology that empowers the Player with kinetic contraptions, gears, belts, trains, and intricate automation.',
+        downloads: 34200000,
+        follows: 38900,
+        date_modified: '2026-12-01T15:30:00Z',
+        license: 'MIT',
+        categories: ['forge', 'neoforge', 'technology', 'decoration'],
+        client_side: 'required',
+        server_side: 'required',
+        icon_url: 'https://cdn.modrinth.com/data/LNytGWDc/icon.png',
+        versions: ['1.21.1', '1.20.1'],
+        featured_gallery: null,
+        gallery: []
+      },
+      {
+        project_id: 'YL57xq9U',
+        slug: 'iris',
+        title: 'Iris Shaders',
+        author: 'coderbot',
+        description: 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs and Sodium.',
+        downloads: 52100000,
+        follows: 31500,
+        date_modified: '2026-12-04T08:15:00Z',
+        license: 'LGPL-3.0-only',
+        categories: ['fabric', 'neoforge', 'quilt', 'optimization'],
+        client_side: 'required',
+        server_side: 'unsupported',
+        icon_url: 'https://cdn.modrinth.com/data/YL57xq9U/icon.png',
+        versions: ['1.21.4', '1.21.1'],
+        featured_gallery: null,
+        gallery: []
+      },
+      {
+        project_id: 'P7dR8mSH',
+        slug: 'fabric-api',
+        title: 'Fabric API',
+        author: 'modmuss50',
+        description: 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.',
+        downloads: 95000000,
+        follows: 49200,
+        date_modified: '2026-12-10T12:00:00Z',
+        license: 'Apache-2.0',
+        categories: ['fabric', 'library'],
+        client_side: 'optional',
+        server_side: 'optional',
+        icon_url: 'https://cdn.modrinth.com/data/P7dR8mSH/icon.png',
+        versions: ['1.21.4', '1.21.1'],
+        featured_gallery: null,
+        gallery: []
+      },
+      {
+        project_id: 'gvQqBUqZ',
+        slug: 'lithium',
+        title: 'Lithium',
+        author: 'jellysquid3',
+        description: 'No-compromises game logic optimization mod for Minecraft that improves server tick times without changing vanilla mechanics.',
+        downloads: 46800000,
+        follows: 29400,
+        date_modified: '2026-11-28T19:45:00Z',
+        license: 'LGPL-3.0-only',
+        categories: ['fabric', 'neoforge', 'quilt', 'optimization'],
+        client_side: 'optional',
+        server_side: 'required',
+        icon_url: 'https://cdn.modrinth.com/data/gvQqBUqZ/icon.png',
+        versions: ['1.21.4', '1.21.1'],
+        featured_gallery: null,
+        gallery: []
+      }
+    ];
+
+    // App State
+    const state = {
+      selectedLoader: 'any',
+      selectedVibe: 'chaos',
+      currentMod: null,
+      history: [],
+      rollCount: 0,
+      isLoading: false,
+      historyOpen: true,
+      offlineMode: false
+    };
+
+    // DOM Elements
+    const el = {
+      skeleton: document.getElementById('skeleton-card'),
+      card: document.getElementById('mod-card'),
+      btnRoll: document.getElementById('btn-roll'),
+      diceIcon: document.getElementById('dice-icon'),
+      btnCopy: document.getElementById('btn-copy-link'),
+      btnView: document.getElementById('btn-view-modrinth'),
+      vibeSelect: document.getElementById('vibe-select'),
+      loaderButtons: document.querySelectorAll('.filter-loader-btn'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      rollCountNum: document.getElementById('roll-count-num'),
+      bannerContainer: document.getElementById('mod-banner-container'),
+      bannerImg: document.getElementById('mod-banner-img'),
+      iconImg: document.getElementById('mod-icon'),
+      iconFallback: document.getElementById('mod-icon-fallback'),
+      clientServer: document.getElementById('mod-client-server'),
+      idChip: document.getElementById('mod-id-chip'),
+      title: document.getElementById('mod-title'),
+      author: document.getElementById('mod-author'),
+      authorLink: document.getElementById('mod-author-link'),
+      description: document.getElementById('mod-description'),
+      statDownloads: document.getElementById('stat-downloads'),
+      statFollowers: document.getElementById('stat-followers'),
+      statUpdated: document.getElementById('stat-updated'),
+      statLicense: document.getElementById('stat-license'),
+      tags: document.getElementById('mod-tags'),
+      galleryStripWrap: document.getElementById('mod-gallery-strip-wrap'),
+      galleryStrip: document.getElementById('mod-gallery-strip'),
+      latestMc: document.getElementById('mod-latest-mc'),
+      historySection: document.getElementById('history-section'),
+      historyToggle: document.getElementById('history-toggle'),
+      historyTray: document.getElementById('history-tray'),
+      historyCount: document.getElementById('history-count'),
+      historyChevron: document.getElementById('history-chevron'),
+      toast: document.getElementById('toast'),
+      toastMsg: document.getElementById('toast-msg'),
+      toastIcon: document.getElementById('toast-icon'),
+    };
+
+    // Tag color styles for loaders & popular categories
+    const TAG_STYLES = {
+      fabric: { dot: '#dbb68f', bg: 'rgba(219, 182, 143, 0.12)', border: 'rgba(219, 182, 143, 0.3)', text: '#ecd2b3' },
+      forge: { dot: '#6b9be2', bg: 'rgba(107, 155, 226, 0.12)', border: 'rgba(107, 155, 226, 0.3)', text: '#a3c4f3' },
+      neoforge: { dot: '#f08c4b', bg: 'rgba(240, 140, 75, 0.12)', border: 'rgba(240, 140, 75, 0.3)', text: '#f6b88e' },
+      quilt: { dot: '#b68ef0', bg: 'rgba(182, 142, 240, 0.12)', border: 'rgba(182, 142, 240, 0.3)', text: '#d4bbf7' },
+      optimization: { dot: '#1bd96a', bg: 'rgba(27, 217, 106, 0.1)', border: 'rgba(27, 217, 106, 0.25)', text: '#7eeaa8' },
+      magic: { dot: '#e879f9', bg: 'rgba(232, 121, 249, 0.1)', border: 'rgba(232, 121, 249, 0.25)', text: '#f3b7fc' },
+      technology: { dot: '#38bdf8', bg: 'rgba(56, 189, 248, 0.1)', border: 'rgba(56, 189, 248, 0.25)', text: '#99dcfa' },
+      adventure: { dot: '#fbbf24', bg: 'rgba(251, 191, 36, 0.1)', border: 'rgba(251, 191, 36, 0.25)', text: '#fcd97a' },
+    };
+
+    // Format large numbers cleanly (e.g., 12.4M, 43.2K)
+    function formatCompactNumber(num) {
+      if (num == null || isNaN(num)) return '0';
+      if (num >= 1_000_000) return (num / 1_000_000).toFixed(num >= 10_000_000 ? 1 : 2).replace(/\.0$/, '') + 'M';
+      if (num >= 1_000) return (num / 1_000).toFixed(num >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'K';
+      return String(num);
+    }
+
+    // Relative time helper (e.g., "3 days ago")
+    function timeAgo(isoDate) {
+      if (!isoDate) return 'Unknown';
+      const diffMs = Date.now() - new Date(isoDate).getTime();
+      const mins = Math.floor(diffMs / 60000);
+      if (mins < 60) return `${Math.max(1, mins)}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      if (days < 30) return `${days}d ago`;
+      const months = Math.floor(days / 30);
+      if (months < 12) return `${months}mo ago`;
+      const years = Math.floor(months / 12);
+      return `${years}y ago`;
+    }
+
+    // Deterministic pastel gradient for fallback icon monogram
+    function getMonogramGradient(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      const hue1 = Math.abs(hash % 360);
+      const hue2 = (hue1 + 48) % 360;
+      return `linear-gradient(135deg, hsl(${hue1}, 65%, 38%), hsl(${hue2}, 70%, 22%))`;
+    }
+
+    // Format client/server compatibility label
+    function formatEnvLabel(client, server) {
+      if (client === 'required' && server === 'required') return 'Client & Server';
+      if (client === 'required' && server === 'unsupported') return 'Client-side';
+      if (client === 'unsupported' && server === 'required') return 'Server-side';
+      if (client === 'optional' || server === 'optional') return 'Client / Server';
+      return 'Minecraft Mod';
+    }
+
+    // Show toast notification
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      el.toastMsg.textContent = message;
+      el.toastIcon.className = isError ? 'w-4 h-4 text-amber-400' : 'w-4 h-4 text-modrinth';
+      el.toast.classList.remove('opacity-0', 'translate-y-4');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+        el.toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2400);
+    }
+
+    // Set online/offline status badge
+    function setApiStatus(isOffline) {
+      state.offlineMode = isOffline;
+      if (isOffline) {
+        el.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+        el.statusText.textContent = 'Offline Fallback';
+      } else {
+        el.statusDot.className = 'w-2 h-2 rounded-full bg-modrinth animate-pulse shadow-[0_0_8px_#1bd96a]';
+        el.statusText.textContent = 'Live API';
+      }
+    }
+
+    // Build Modrinth search URL based on current loader + vibe
+    function buildSearchUrl(offsetOverride = null) {
+      const facets = [['project_type:mod']];
+      if (state.selectedLoader !== 'any') {
+        facets.push([`categories:${state.selectedLoader}`]);
+      }
+
+      let index = 'relevance';
+      let maxOffset = 1500;
+
+      if (state.selectedVibe === 'popular') {
+        index = 'downloads';
+        maxOffset = 250;
+      } else if (state.selectedVibe === 'gems') {
+        index = 'follows';
+        maxOffset = 2200;
+      } else if (state.selectedVibe === 'newest') {
+        index = 'newest';
+        maxOffset = 400;
+      } else {
+        // Total chaos: pick a random sort order & wide offset
+        const indices = ['relevance', 'downloads', 'follows', 'newest', 'updated'];
+        index = indices[Math.floor(Math.random() * indices.length)];
+        maxOffset = index === 'downloads' ? 1800 : 1200;
+      }
+
+      const offset = offsetOverride !== null ? offsetOverride : Math.floor(Math.random() * maxOffset);
+      const params = new URLSearchParams({
+        facets: JSON.stringify(facets),
+        index,
+        limit: '20',
+        offset: String(offset),
+      });
+
+      return `${API_BASE}?${params.toString()}`;
+    }
+
+    // Fetch a random mod from Modrinth API (with graceful fallback/retry)
+    async function rollRandomMod() {
+      if (state.isLoading) return;
+      state.isLoading = true;
+      el.btnRoll.disabled = true;
+
+      // Spin dice icon
+      el.diceIcon.classList.remove('spin-dice');
+      void el.diceIcon.offsetWidth;
+      el.diceIcon.classList.add('spin-dice');
+
+      // Show skeleton
+      el.card.classList.add('hidden');
+      el.skeleton.classList.remove('hidden');
+
+      let chosenMod = null;
+
+      try {
+        let res = await fetch(buildSearchUrl());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let data = await res.json();
+
+        // Retry with offset 0 if random offset landed past total_hits
+        if (!data.hits || data.hits.length === 0) {
+          res = await fetch(buildSearchUrl(0));
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        }
+
+        if (data.hits && data.hits.length > 0) {
+          const hits = data.hits;
+          // Prefer mods not equal to current mod
+          const candidates = state.currentMod
+            ? hits.filter(h => h.project_id !== state.currentMod.project_id)
+            : hits;
+          const pool = candidates.length > 0 ? candidates : hits;
+          chosenMod = pool[Math.floor(Math.random() * pool.length)];
+          setApiStatus(false);
+        } else {
+          throw new Error('Empty result set');
+        }
+      } catch (err) {
+        console.warn('Modrinth API fetch failed, using fallback list:', err);
+        setApiStatus(true);
+        const pool = FALLBACK_MODS.filter(m => !state.currentMod || m.project_id !== state.currentMod.project_id);
+        chosenMod = pool[Math.floor(Math.random() * pool.length)] || FALLBACK_MODS[0];
+        showToast('API busy — showing offline fallback mod', true);
+      }
+
+      // Slight delay so skeleton shimmer feels intentional & silky
+      setTimeout(() => {
+        displayMod(chosenMod, true);
+        state.isLoading = false;
+        el.btnRoll.disabled = false;
+      }, 220);
+    }
+
+    // Render mod data into the showcase card
+    function displayMod(mod, addToHistory = false) {
+      if (!mod) return;
+      state.currentMod = mod;
+
+      if (addToHistory) {
+        state.rollCount++;
+        el.rollCountNum.textContent = state.rollCount;
+
+        // Add to front of history (avoid duplicates by project_id)
+        state.history = [mod, ...state.history.filter(m => m.project_id !== mod.project_id)].slice(0, 9);
+        renderHistory();
+      }
+
+      // Banner / featured gallery backdrop
+      const bannerUrl = mod.featured_gallery || (Array.isArray(mod.gallery) && mod.gallery[0]);
+      if (bannerUrl) {
+        el.bannerImg.src = bannerUrl;
+        el.bannerImg.onerror = () => el.bannerContainer.classList.add('hidden');
+        el.bannerContainer.classList.remove('hidden');
+      } else {
+        el.bannerContainer.classList.add('hidden');
+      }
+
+      // Icon with stylish fallback monogram
+      const initials = (mod.title || 'M').trim().slice(0, 2).toUpperCase();
+      el.iconFallback.textContent = initials;
+      el.iconFallback.style.background = getMonogramGradient(mod.title || mod.slug);
+
+      if (mod.icon_url) {
+        el.iconImg.classList.add('hidden');
+        el.iconFallback.classList.remove('hidden');
+        el.iconImg.src = mod.icon_url;
+        el.iconImg.alt = `${mod.title} icon`;
+        el.iconImg.onload = () => {
+          el.iconImg.classList.remove('hidden');
+          el.iconFallback.classList.add('hidden');
+        };
+        el.iconImg.onerror = () => {
+          el.iconImg.classList.add('hidden');
+          el.iconFallback.classList.remove('hidden');
+        };
+      } else {
+        el.iconImg.classList.add('hidden');
+        el.iconFallback.classList.remove('hidden');
+      }
+
+      // Basic Text & Meta
+      el.title.textContent = mod.title || 'Untitled Mod';
+      el.author.textContent = mod.author || 'Unknown Author';
+      el.authorLink.href = mod.author ? `https://modrinth.com/user/${encodeURIComponent(mod.author)}` : '#';
+      el.description.textContent = mod.description || 'No description provided for this mod.';
+      el.clientServer.textContent = formatEnvLabel(mod.client_side, mod.server_side);
+      el.idChip.textContent = `#${mod.project_id || mod.slug}`;
+
+      // Stats
+      el.statDownloads.textContent = formatCompactNumber(mod.downloads);
+      el.statFollowers.textContent = formatCompactNumber(mod.follows);
+      el.statUpdated.textContent = timeAgo(mod.date_modified);
+      el.statLicense.textContent = mod.license || 'All Rights Reserved';
+
+      // Latest Minecraft version
+      const versions = Array.isArray(mod.versions) ? mod.versions : [];
+      el.latestMc.textContent = versions.length > 0 ? versions[versions.length - 1] : 'Various';
+
+      // Tags (loaders + categories)
+      el.tags.innerHTML = '';
+      const rawTags = [...new Set([...(mod.categories || [])])];
+      if (rawTags.length === 0) {
+        rawTags.push('mod');
+      }
+      rawTags.slice(0, 10).forEach(tag => {
+        const key = tag.toLowerCase();
+        const style = TAG_STYLES[key] || {
+          dot: '#9ca3af',
+          bg: 'rgba(255, 255, 255, 0.04)',
+          border: 'rgba(255, 255, 255, 0.1)',
+          text: '#d1d5db'
+        };
+
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium capitalize';
+        chip.style.backgroundColor = style.bg;
+        chip.style.border = `1px solid ${style.border}`;
+        chip.style.color = style.text;
+        chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${style.dot}"></span>${tag.replace(/-/g, ' ')}`;
+        el.tags.appendChild(chip);
+      });
+
+      // Gallery strip (if >= 2 images)
+      const gallery = Array.isArray(mod.gallery) ? mod.gallery.filter(Boolean) : [];
+      if (gallery.length >= 2) {
+        el.galleryStrip.innerHTML = '';
+        gallery.slice(0, 6).forEach(imgUrl => {
+          const thumb = document.createElement('a');
+          thumb.href = imgUrl;
+          thumb.target = '_blank';
+          thumb.rel = 'noopener noreferrer';
+          thumb.className = 'block shrink-0 w-36 h-20 rounded-xl overflow-hidden border border-white/10 hover:border-modrinth/60 transition-colors bg-black/40';
+          thumb.innerHTML = `<img src="${imgUrl}" alt="Gallery preview" class="w-full h-full object-cover hover:scale-105 transition-transform duration-300" loading="lazy" />`;
+          el.galleryStrip.appendChild(thumb);
+        });
+        el.galleryStripWrap.classList.remove('hidden');
+      } else {
+        el.galleryStripWrap.classList.add('hidden');
+      }
+
+      // Action links
+      el.btnView.href = `https://modrinth.com/mod/${encodeURIComponent(mod.slug || mod.project_id)}`;
+
+      // Swap skeleton -> card with reveal animation
+      el.skeleton.classList.add('hidden');
+      el.card.classList.remove('hidden', 'reveal-mod');
+      void el.card.offsetWidth;
+      el.card.classList.add('reveal-mod');
+    }
+
+    // Render Recent Rolls history tray
+    function renderHistory() {
+      if (state.history.length <= 1) {
+        el.historySection.classList.add('hidden');
+        return;
+      }
+
+      el.historySection.classList.remove('hidden');
+      el.historyCount.textContent = state.history.length;
+      el.historyTray.innerHTML = '';
+
+      state.history.forEach(item => {
+        const isCurrent = state.currentMod && item.project_id === state.currentMod.project_id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all border ${
+          isCurrent
+            ? 'bg-modrinth/10 border-modrinth/40'
+            : 'bg-white/[0.03] border-white/[0.07] hover:bg-white/[0.07] hover:border-white/15'
+        }`;
+
+        const initials = (item.title || 'M').slice(0, 2).toUpperCase();
+        const iconHtml = item.icon_url
+          ? `<img src="${item.icon_url}" alt="" class="w-9 h-9 rounded-lg object-cover bg-obsidian shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+             <div class="w-9 h-9 rounded-lg items-center justify-center font-display font-bold text-xs text-white shrink-0 hidden" style="background:${getMonogramGradient(item.title || '')}">${initials}</div>`
+          : `<div class="w-9 h-9 rounded-lg flex items-center justify-center font-display font-bold text-xs text-white shrink-0" style="background:${getMonogramGradient(item.title || '')}">${initials}</div>`;
+
+        btn.innerHTML = `
+          ${iconHtml}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold text-white truncate">${item.title}</div>
+            <div class="text-[11px] text-zinc-400 truncate font-mono">${formatCompactNumber(item.downloads)} dl • ${item.author || 'Unknown'}</div>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          displayMod(item, false);
+          renderHistory();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        el.historyTray.appendChild(btn);
+      });
+    }
+
+    // Copy current mod link using execCommand fallback for iFrames
+    function copyCurrentLink() {
+      if (!state.currentMod) return;
+      const url = `https://modrinth.com/mod/${state.currentMod.slug || state.currentMod.project_id}`;
+      const temp = document.createElement('textarea');
+      temp.value = url;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Mod link copied to clipboard!');
+      } catch (err) {
+        showToast('Could not copy link', true);
+      }
+      document.body.removeChild(temp);
+    }
+
+    // Filter pill click listeners
+    el.loaderButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const loader = btn.dataset.loader;
+        if (loader === state.selectedLoader) return;
+        state.selectedLoader = loader;
+
+        el.loaderButtons.forEach(b => {
+          b.className = 'filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]';
+        });
+        btn.className = 'filter-loader-btn active px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-modrinth/50 bg-modrinth/15 text-modrinth';
+
+        rollRandomMod();
+      });
+    });
+
+    // Vibe dropdown listener
+    el.vibeSelect.addEventListener('change', e => {
+      state.selectedVibe = e.target.value;
+      rollRandomMod();
+    });
+
+    // Roll button & Copy button listeners
+    el.btnRoll.addEventListener('click', rollRandomMod);
+    el.btnCopy.addEventListener('click', copyCurrentLink);
+
+    // Collapsible History Tray toggle
+    el.historyToggle.addEventListener('click', () => {
+      state.historyOpen = !state.historyOpen;
+      el.historyTray.classList.toggle('hidden', !state.historyOpen);
+      el.historyChevron.style.transform = state.historyOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+    });
+
+    // Keyboard shortcuts (Space or R to roll)
+    window.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.code === 'Space' || e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        rollRandomMod();
+      }
+    });
+
+    // Kick off first roll on load
+    window.addEventListener('DOMContentLoaded', () => {
+      rollRandomMod();
+    });
+  </script>
+</body>
+</html>
