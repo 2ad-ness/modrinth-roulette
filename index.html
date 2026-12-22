@@ -1,1077 +1,1867 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Modrinth Roulette — Discover Random Minecraft Mods</title>
-  <meta name="description" content="A sleek, live random mod explorer powered by the Modrinth API." />
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Space Grotesk (Display), Inter (Body), JetBrains Mono (Stats/Data) -->
+  <title>Modrinth Roulette</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            display: ['"Space Grotesk"', 'sans-serif'],
-            sans: ['Inter', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            obsidian: '#0d0f12',
-            surface: '#14171c',
-            modrinth: {
-              DEFAULT: '#1bd96a',
-              hover: '#17c25e',
-              glow: 'rgba(27, 217, 106, 0.25)',
-            }
-          }
-        }
-      }
-    }
-  </script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      color-scheme: dark;
+      --bg-base: #0a0d0f;
+      --bg-surface: rgba(18, 22, 26, 0.72);
+      --bg-surface-hover: rgba(26, 32, 38, 0.85);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(27, 217, 106, 0.35);
+      --emerald: #1bd96a;
+      --emerald-dim: rgba(27, 217, 106, 0.14);
+      --emerald-glow: rgba(27, 217, 106, 0.28);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
     }
 
     body {
-      background-color: #0d0f12;
-      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       overflow-x: hidden;
+      position: relative;
     }
 
-    /* Ambient floating gradient orbs */
-    .ambient-orb {
+    /* Ambient Modrinth Emerald Glows */
+    .ambient-bg {
       position: fixed;
-      border-radius: 9999px;
-      filter: blur(110px);
+      inset: 0;
       pointer-events: none;
       z-index: 0;
-      opacity: 0.45;
-      will-change: transform;
+      overflow: hidden;
     }
 
-    @keyframes floatSlow1 {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(40px, -30px) scale(1.08); }
-    }
-    @keyframes floatSlow2 {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(-35px, 40px) scale(1.12); }
-    }
-    @keyframes floatSlow3 {
-      0%, 100% { transform: translate(0, 0) scale(0.95); }
-      50% { transform: translate(25px, 25px) scale(1.05); }
+    .glow-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.35;
     }
 
-    .orb-1 {
+    .glow-orb.one {
       width: 520px;
       height: 520px;
-      background: radial-gradient(circle, rgba(27, 217, 106, 0.35) 0%, rgba(27, 217, 106, 0) 70%);
+      background: radial-gradient(circle, var(--emerald) 0%, transparent 70%);
       top: -160px;
       left: 50%;
-      margin-left: -260px;
-      animation: floatSlow1 16s ease-in-out infinite;
+      transform: translateX(-60%);
     }
-    .orb-2 {
-      width: 420px;
-      height: 420px;
-      background: radial-gradient(circle, rgba(20, 184, 166, 0.25) 0%, rgba(20, 184, 166, 0) 70%);
-      bottom: -120px;
+
+    .glow-orb.two {
+      width: 440px;
+      height: 440px;
+      background: radial-gradient(circle, #0e7490 0%, transparent 70%);
+      bottom: -140px;
       right: -80px;
-      animation: floatSlow2 20s ease-in-out infinite;
-    }
-    .orb-3 {
-      width: 360px;
-      height: 360px;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.16) 0%, rgba(59, 130, 246, 0) 70%);
-      bottom: 10%;
-      left: -100px;
-      animation: floatSlow3 18s ease-in-out infinite;
+      opacity: 0.22;
     }
 
-    /* Subtle grid background texture */
-    .bg-grid {
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
       background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
       background-size: 48px 48px;
-      mask-image: radial-gradient(ellipse 80% 60% at 50% 35%, #000 30%, transparent 100%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 35%, #000 30%, transparent 100%);
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 25%, #000 30%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
     }
 
-    /* Glassmorphism surface */
-    .glass-card {
-      background: linear-gradient(165deg, rgba(24, 28, 34, 0.84) 0%, rgba(16, 19, 24, 0.90) 100%);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow:
-        0 24px 60px -15px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 820px;
+      padding: 40px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
     }
 
-    .glass-pill {
+    /* Header */
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1bd96a, #0ea5e9);
+      display: grid;
+      place-items: center;
+      color: #07120b;
+      font-weight: 800;
+      box-shadow: 0 0 24px var(--emerald-glow);
+    }
+
+    h1 {
+      font-size: clamp(1.85rem, 4vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(180deg, #ffffff 30%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      max-width: 480px;
+      line-height: 1.5;
+    }
+
+    /* Controls Panel */
+    .controls {
+      position: relative;
+      z-index: 50;
+      background: var(--bg-surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .pill:hover {
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .pill.active {
+      color: #07120b;
+      background: var(--emerald);
+      border-color: var(--emerald);
+      box-shadow: 0 0 18px var(--emerald-glow);
+    }
+
+    .right-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .dropdown-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Cool Frosted Dropdowns & Combobox */
+    .cool-dropdown {
+      position: relative;
+      min-width: 162px;
+      z-index: 60;
+    }
+
+    .cool-dropdown.open {
+      z-index: 120;
+    }
+
+    .cool-trigger {
+      width: 100%;
+      min-height: 52px;
+      appearance: none;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
     }
 
-    /* Skeleton shimmer */
-    @keyframes shimmer {
-      0% { background-position: -200% 0; }
-      100% { background-position: 200% 0; }
-    }
-    .skeleton {
-      background: linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0.04) 25%,
-        rgba(255, 255, 255, 0.09) 50%,
-        rgba(255, 255, 255, 0.04) 75%
-      );
-      background-size: 200% 100%;
-      animation: shimmer 1.6s infinite ease-in-out;
+    .cool-trigger:hover,
+    .cool-trigger:focus,
+    .cool-dropdown.open .cool-trigger {
+      border-color: var(--border-accent);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 0 3px rgba(27, 217, 106, 0.12);
     }
 
-    /* Card reveal animation */
-    @keyframes cardReveal {
-      0% {
-        opacity: 0;
-        transform: translateY(14px) scale(0.985);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    .reveal-mod {
-      animation: cardReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .cool-trigger-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      line-height: 1.15;
     }
 
-    /* Dice spin micro-interaction */
-    @keyframes diceRoll {
-      0% { transform: rotate(0deg) scale(1); }
-      50% { transform: rotate(180deg) scale(1.15); }
-      100% { transform: rotate(360deg) scale(1); }
-    }
-    .spin-dice {
-      animation: diceRoll 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    .cool-trigger-hint {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
     }
 
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.14);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.25);
+    .cool-trigger-val {
+      font-size: 0.84rem;
+      color: var(--text-primary);
     }
 
-    /* Subtle hover glow on primary CTA */
-    .cta-emerald {
-      background: linear-gradient(135deg, #1bd96a 0%, #10b981 100%);
-      box-shadow: 0 10px 28px -6px rgba(27, 217, 106, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .cta-emerald:hover:not(:disabled) {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 36px -6px rgba(27, 217, 106, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.28) inset;
-    }
-    .cta-emerald:active:not(:disabled) {
-      transform: translateY(0px) scale(0.98);
-    }
-    .cta-emerald:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
+    .cool-trigger svg {
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: transform var(--transition), color var(--transition);
     }
 
-    /* Keyboard keycap styling */
-    .kbd-chip {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      padding: 0.15rem 0.42rem;
-      border-radius: 0.375rem;
-      background: rgba(255, 255, 255, 0.08);
+    .cool-dropdown.open .cool-trigger svg {
+      transform: rotate(180deg);
+      color: var(--emerald);
+    }
+
+    .cool-menu {
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      min-width: 100%;
+      width: max-content;
+      max-width: 240px;
+      max-height: 276px;
+      overflow-y: auto;
+      background: #0f1418;
       border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+      border-radius: var(--radius-md);
+      padding: 6px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(27, 217, 106, 0.14);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
     }
 
-    /* Hide scrollbar for gallery strip cleanly */
-    .no-scrollbar::-webkit-scrollbar {
+    .cool-dropdown.open .cool-menu {
+      display: flex;
+    }
+
+    .cool-menu-label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 6px 10px 4px;
+    }
+
+    .cool-option {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .cool-option:hover,
+    .cool-option.active {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+    }
+
+    /* Version Combobox (matched to cool-dropdown) */
+    .version-combo {
+      position: relative;
+      width: 174px;
+      z-index: 60;
+    }
+
+    .version-combo.open {
+      z-index: 120;
+    }
+
+    .version-input-wrap {
+      position: relative;
+      min-height: 52px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 7px 34px 7px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+    }
+
+    .version-input-wrap:hover,
+    .version-input-wrap:focus-within,
+    .version-combo.open .version-input-wrap {
+      border-color: var(--border-accent);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 0 3px rgba(27, 217, 106, 0.12);
+    }
+
+    .version-label {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      line-height: 1.15;
+    }
+
+    .version-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.15;
+      outline: none;
+    }
+
+    .version-input::placeholder {
+      color: var(--text-primary);
+      opacity: 0.65;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 600;
+    }
+
+    .version-toggle {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: color var(--transition), background var(--transition);
+    }
+
+    .version-toggle svg {
+      transition: transform var(--transition), color var(--transition);
+    }
+
+    .version-toggle:hover {
+      color: var(--emerald);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .version-combo.open .version-toggle svg {
+      transform: rotate(180deg);
+      color: var(--emerald);
+    }
+
+    .version-menu {
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      width: 204px;
+      max-height: 276px;
+      overflow-y: auto;
+      background: #0f1418;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      padding: 6px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(27, 217, 106, 0.14);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .version-combo.open .version-menu {
+      display: flex;
+    }
+
+    .version-menu-label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 6px 10px 4px;
+    }
+
+    .version-option {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      font-family: 'JetBrains Mono', monospace;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .version-option:hover,
+    .version-option.active {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+    }
+
+    .version-tag {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(27, 217, 106, 0.16);
+      color: var(--emerald);
+    }
+
+    .roll-btn {
+      appearance: none;
+      border: none;
+      background: var(--emerald);
+      color: #06130b;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      min-height: 52px;
+      padding: 10px 22px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 20px var(--emerald-glow);
+      transition: all var(--transition);
+      margin-left: auto;
+    }
+
+    .roll-btn:hover {
+      transform: translateY(-1px);
+      background: #27eb78;
+      box-shadow: 0 6px 26px rgba(27, 217, 106, 0.42);
+    }
+
+    .roll-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .roll-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+      transform: none;
+    }
+
+    .roll-btn svg {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .roll-btn.spinning svg {
+      transform: rotate(360deg) scale(1.08);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border-subtle);
+      width: 100%;
+    }
+
+    /* Main Card */
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--bg-surface);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      transition: border-color var(--transition), transform var(--transition);
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border-accent), transparent);
+    }
+
+    .card-header {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    .mod-icon {
+      width: 84px;
+      height: 84px;
+      border-radius: 18px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+    }
+
+    .mod-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mod-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .mod-title {
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .type-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border: 1px solid var(--border-accent);
+    }
+
+    .mod-author {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .mod-author span {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .mod-desc {
+      font-size: 0.96rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+
+    /* Gallery Previews */
+    .gallery-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gallery-main {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .gallery-main img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .gallery-main:hover img {
+      transform: scale(1.015);
+    }
+
+    .gallery-caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 18px 14px 10px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
+      font-size: 0.78rem;
+      color: #e2e8f0;
+      font-weight: 500;
+      pointer-events: none;
+    }
+
+    .gallery-thumbs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .gallery-thumbs::-webkit-scrollbar {
+      height: 5px;
+    }
+
+    .gallery-thumbs::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+
+    .gallery-thumb {
+      flex: 0 0 96px;
+      height: 56px;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      padding: 0;
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      opacity: 0.65;
+      transition: all var(--transition);
+    }
+
+    .gallery-thumb:hover {
+      opacity: 0.92;
+    }
+
+    .gallery-thumb.active {
+      opacity: 1;
+      border-color: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald-glow);
+    }
+
+    .gallery-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Tags & Loaders */
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      text-transform: capitalize;
+    }
+
+    .tag.loader {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+    }
+
+    .stat {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Actions */
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      background: rgba(27, 217, 106, 0.12);
+      color: var(--emerald);
+      border: 1px solid var(--border-accent);
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all var(--transition);
+    }
+
+    .btn-link:hover {
+      background: var(--emerald);
+      color: #07120b;
+      box-shadow: 0 0 20px var(--emerald-glow);
+    }
+
+    .shortcut-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+    }
+
+    /* Skeleton Loader */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Status Notice */
+    .notice {
+      position: relative;
+      z-index: 1;
+      font-size: 0.8rem;
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
       display: none;
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
+
+    .notice.show {
+      display: block;
+    }
+
+    /* History Tray */
+    .history-section {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .history-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .history-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all var(--transition);
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .history-item:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-accent);
+      transform: translateY(-1px);
+    }
+
+    .history-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
+    }
+
+    .history-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .history-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: capitalize;
+    }
+
+    /* Footer */
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    footer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: var(--emerald);
+    }
+
+    @media (max-width: 600px) {
+      .card-header {
+        flex-direction: column;
+      }
+      .cool-dropdown,
+      .version-combo {
+        flex: 1 1 140px;
+        min-width: 0;
+      }
+      .roll-btn {
+        width: 100%;
+        justify-content: center;
+      }
     }
   </style>
 </head>
-<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-modrinth/30 selection:text-white">
+<body>
+  <div class="ambient-bg">
+    <div class="glow-orb one"></div>
+    <div class="glow-orb two"></div>
+  </div>
+  <div class="grid-overlay"></div>
 
-  <!-- Ambient Background Layers -->
-  <div class="fixed inset-0 bg-grid pointer-events-none z-0"></div>
-  <div class="ambient-orb orb-1"></div>
-  <div class="ambient-orb orb-2"></div>
-  <div class="ambient-orb orb-3"></div>
-
-  <!-- Main App Wrapper -->
-  <div class="relative z-10 flex-1 flex flex-col w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-
-    <!-- Top Header / Brand -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
-      <div class="flex items-center gap-3">
-        <!-- Custom Modrinth-inspired Emblem SVG -->
-        <div class="w-10 h-10 rounded-xl bg-modrinth/15 border border-modrinth/30 flex items-center justify-center shadow-[0_0_24px_rgba(27,217,106,0.2)]">
-          <svg class="w-6 h-6 text-modrinth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="font-display font-bold text-xl sm:text-2xl tracking-tight text-white flex items-center gap-2">
-            Modrinth <span class="text-modrinth">Roulette</span>
-          </h1>
-          <p class="text-xs text-zinc-400">Live random Minecraft mod discovery</p>
-        </div>
+  <main class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">M</div>
+        <h1>Modrinth Roulette</h1>
       </div>
-
-      <!-- Status Indicator -->
-      <div class="flex items-center gap-2 self-start sm:self-auto">
-        <div id="api-status-badge" class="glass-pill px-3 py-1.5 rounded-full flex items-center gap-2 text-xs font-medium text-zinc-300">
-          <span id="status-dot" class="w-2 h-2 rounded-full bg-modrinth animate-pulse shadow-[0_0_8px_#1bd96a]"></span>
-          <span id="status-text">Live API</span>
-        </div>
-        <div id="roll-counter" class="glass-pill px-3 py-1.5 rounded-full text-xs font-mono text-zinc-400 hidden sm:flex items-center gap-1.5">
-          <span>Rolls:</span>
-          <span id="roll-count-num" class="text-white font-semibold">0</span>
-        </div>
-      </div>
+      <p class="subtitle">Roll through live Minecraft projects directly from the Modrinth API—mods, resource packs, shaders, modpacks, plugins, and more.</p>
     </header>
 
-    <!-- Compact Filter Bar -->
-    <section aria-label="Filters" class="mb-6 flex flex-col gap-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <!-- Loader Filter Pills -->
-        <div class="flex flex-wrap items-center gap-1.5" id="loader-filters">
-          <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mr-1.5 hidden sm:inline">Loader</span>
-          <button data-loader="any" class="filter-loader-btn active px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-modrinth/50 bg-modrinth/15 text-modrinth">Any</button>
-          <button data-loader="fabric" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Fabric</button>
-          <button data-loader="forge" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Forge</button>
-          <button data-loader="neoforge" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">NeoForge</button>
-          <button data-loader="quilt" class="filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]">Quilt</button>
-        </div>
-
-        <!-- Sort / Vibe Selector -->
-        <div class="flex items-center gap-2">
-          <label for="vibe-select" class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 hidden sm:inline">Vibe</label>
-          <div class="relative">
-            <select id="vibe-select" class="appearance-none glass-pill text-xs font-medium text-zinc-200 pl-3 pr-8 py-1.5 rounded-full focus:outline-none focus:border-modrinth/50 cursor-pointer hover:bg-white/[0.08] transition-colors">
-              <option value="chaos" class="bg-[#14171c] text-white">Total Chaos</option>
-              <option value="popular" class="bg-[#14171c] text-white">Popular Hits</option>
-              <option value="gems" class="bg-[#14171c] text-white">Hidden Gems</option>
-              <option value="newest" class="bg-[#14171c] text-white">Brand New</option>
-            </select>
-            <svg class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
+    <section class="controls" aria-label="Filters">
+      <!-- Project Type Row -->
+      <div class="filter-group">
+        <span class="filter-label">Project Type</span>
+        <div class="pills" id="typePills">
+          <button class="pill active" data-type="all">All</button>
+          <button class="pill" data-type="mod">Mods</button>
+          <button class="pill" data-type="resourcepack">Resource Packs</button>
+          <button class="pill" data-type="datapack">Data Packs</button>
+          <button class="pill" data-type="shader">Shaders</button>
+          <button class="pill" data-type="modpack">Modpacks</button>
+          <button class="pill" data-type="plugin">Plugins</button>
         </div>
       </div>
-    </section>
 
-    <!-- Main Mod Showcase Card Container -->
-    <main class="flex-1 flex flex-col justify-center">
-      <div id="mod-card-wrapper" class="relative w-full">
+      <div class="divider"></div>
 
-        <!-- Skeleton Loading State -->
-        <div id="skeleton-card" class="glass-card rounded-3xl p-6 sm:p-8 overflow-hidden">
-          <div class="flex flex-col sm:flex-row gap-6">
-            <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl skeleton shrink-0"></div>
-            <div class="flex-1 space-y-3 py-1">
-              <div class="h-7 w-2/3 rounded-lg skeleton"></div>
-              <div class="h-4 w-1/3 rounded-md skeleton"></div>
-              <div class="space-y-2 pt-2">
-                <div class="h-4 w-full rounded-md skeleton"></div>
-                <div class="h-4 w-5/6 rounded-md skeleton"></div>
-              </div>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
-            <div class="h-16 rounded-2xl skeleton"></div>
-            <div class="h-16 rounded-2xl skeleton"></div>
-            <div class="h-16 rounded-2xl skeleton"></div>
-            <div class="h-16 rounded-2xl skeleton"></div>
-          </div>
-          <div class="flex flex-wrap gap-2 mt-6">
-            <div class="h-6 w-20 rounded-full skeleton"></div>
-            <div class="h-6 w-24 rounded-full skeleton"></div>
-            <div class="h-6 w-16 rounded-full skeleton"></div>
-          </div>
-          <div class="flex flex-col sm:flex-row gap-3 mt-8 pt-6 border-t border-white/10">
-            <div class="h-12 w-full sm:w-48 rounded-xl skeleton"></div>
-            <div class="h-12 w-full sm:w-36 rounded-xl skeleton"></div>
-          </div>
-        </div>
-
-        <!-- Actual Mod Card (populated dynamically) -->
-        <article id="mod-card" class="hidden glass-card rounded-3xl overflow-hidden relative group">
-
-          <!-- Subtle Banner / Featured Gallery Backdrop -->
-          <div id="mod-banner-container" class="hidden relative h-40 sm:h-48 w-full overflow-hidden border-b border-white/[0.06]">
-            <img id="mod-banner-img" src="" alt="Mod featured banner" class="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105" />
-            <div class="absolute inset-0 bg-gradient-to-t from-[#14171c] via-[#14171c]/45 to-transparent"></div>
-            <div class="absolute top-3 right-3 glass-pill px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider text-zinc-200">
-              Featured Preview
-            </div>
-          </div>
-
-          <div class="p-6 sm:p-8">
-            <!-- Header: Icon + Title + Author + Description -->
-            <div class="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-6">
-              <!-- Mod Icon -->
-              <div id="mod-icon-wrap" class="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 border border-white/10 bg-[#0d0f12] shadow-xl flex items-center justify-center relative">
-                <img id="mod-icon" src="" alt="" class="w-full h-full object-cover hidden" />
-                <div id="mod-icon-fallback" class="w-full h-full flex items-center justify-center font-display font-bold text-3xl sm:text-4xl text-white select-none"></div>
-              </div>
-
-              <!-- Title & Meta -->
-              <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                  <span id="mod-client-server" class="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/10"></span>
-                  <span id="mod-id-chip" class="text-[11px] font-mono text-zinc-500"></span>
-                </div>
-                <h2 id="mod-title" class="font-display font-bold text-2xl sm:text-3xl text-white tracking-tight leading-tight break-words"></h2>
-                <p class="text-sm text-zinc-400 mt-1 flex items-center gap-1.5 flex-wrap">
-                  <span>by</span>
-                  <a id="mod-author-link" href="#" target="_blank" rel="noopener noreferrer" class="text-modrinth hover:underline font-medium inline-flex items-center gap-1">
-                    <span id="mod-author"></span>
-                    <svg class="w-3 h-3 opacity-75" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                    </svg>
-                  </a>
-                </p>
-                <p id="mod-description" class="text-sm sm:text-[15px] text-zinc-300 leading-relaxed mt-3.5"></p>
-              </div>
-            </div>
-
-            <!-- Key Stats Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
-              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
-                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-modrinth" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  Downloads
+      <!-- Compact Dropdowns + Roll Row -->
+      <div class="controls-row">
+        <div class="right-controls">
+          <div class="dropdown-group">
+            <!-- Loader Dropdown (auto-hidden when project type has no loaders) -->
+            <div class="cool-dropdown" id="loaderDropdown" style="display: none;">
+              <button class="cool-trigger" id="loaderTrigger" type="button" aria-expanded="false">
+                <span class="cool-trigger-meta">
+                  <span class="cool-trigger-hint" id="loaderLabel">Loader</span>
+                  <span class="cool-trigger-val" id="loaderValue">Any</span>
                 </span>
-                <span id="stat-downloads" class="font-mono font-semibold text-lg text-white"></span>
-              </div>
-
-              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
-                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                  Followers
-                </span>
-                <span id="stat-followers" class="font-mono font-semibold text-lg text-white"></span>
-              </div>
-
-              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
-                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Updated
-                </span>
-                <span id="stat-updated" class="font-mono font-semibold text-sm sm:text-base text-white mt-0.5 truncate"></span>
-              </div>
-
-              <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex flex-col gap-1 hover:bg-white/[0.05] transition-colors">
-                <span class="text-[11px] uppercase tracking-wider text-zinc-500 font-medium flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                  License
-                </span>
-                <span id="stat-license" class="font-mono font-semibold text-sm sm:text-base text-white mt-0.5 truncate"></span>
-              </div>
-            </div>
-
-            <!-- Tags: Loaders & Categories -->
-            <div class="mt-6 flex flex-col gap-2.5">
-              <div id="mod-tags" class="flex flex-wrap items-center gap-2"></div>
-            </div>
-
-            <!-- Gallery Strip (if multiple images exist) -->
-            <div id="mod-gallery-strip-wrap" class="hidden mt-6">
-              <div class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500 mb-2">Gallery Previews</div>
-              <div id="mod-gallery-strip" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
-            </div>
-
-            <!-- Action Row -->
-            <div class="flex flex-col sm:flex-row sm:items-center gap-3 mt-7 pt-6 border-t border-white/[0.08]">
-              <a id="btn-view-modrinth" href="#" target="_blank" rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-obsidian font-semibold text-sm hover:bg-zinc-200 active:scale-[0.98] transition-all shadow-lg">
-                <span>View on Modrinth</span>
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
                 </svg>
-              </a>
-
-              <button id="btn-copy-link" type="button"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-zinc-200 font-medium text-sm active:scale-[0.98] transition-all">
-                <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-                <span>Copy Link</span>
               </button>
+              <div class="cool-menu" id="loaderMenu" role="listbox"></div>
+            </div>
 
-              <div class="hidden sm:flex items-center gap-2 ml-auto text-xs text-zinc-500">
-                <span>Latest MC:</span>
-                <span id="mod-latest-mc" class="font-mono text-zinc-300 bg-white/[0.05] px-2 py-0.5 rounded-md border border-white/[0.08]"></span>
+            <!-- Version Combobox -->
+            <div class="version-combo" id="versionCombo">
+              <div class="version-input-wrap">
+                <label class="version-label" for="versionInput">Version</label>
+                <input
+                  id="versionInput"
+                  class="version-input"
+                  type="text"
+                  value=""
+                  placeholder="Any Version"
+                  aria-label="Minecraft version (type any or pick)"
+                  autocomplete="off"
+                />
+                <button class="version-toggle" id="versionToggle" type="button" aria-label="Toggle version presets">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
               </div>
+              <div class="version-menu" id="versionMenu" role="listbox"></div>
+            </div>
+
+            <!-- Vibe Dropdown -->
+            <div class="cool-dropdown" id="vibeDropdown">
+              <button class="cool-trigger" id="vibeTrigger" type="button" aria-expanded="false">
+                <span class="cool-trigger-meta">
+                  <span class="cool-trigger-hint">Vibe</span>
+                  <span class="cool-trigger-val" id="vibeValue">Total Chaos</span>
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              <div class="cool-menu" id="vibeMenu" role="listbox"></div>
             </div>
           </div>
-        </article>
+
+          <button id="rollBtn" class="roll-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <circle cx="8.5" cy="8.5" r="1.25" fill="currentColor" stroke="none" />
+              <circle cx="15.5" cy="8.5" r="1.25" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+              <circle cx="8.5" cy="15.5" r="1.25" fill="currentColor" stroke="none" />
+              <circle cx="15.5" cy="15.5" r="1.25" fill="currentColor" stroke="none" />
+            </svg>
+            Roll
+          </button>
+        </div>
       </div>
-
-      <!-- Primary Roll CTA -->
-      <div class="mt-7 sm:mt-8 flex flex-col items-center gap-3">
-        <button id="btn-roll" type="button"
-          class="cta-emerald w-full sm:w-auto min-w-[260px] px-8 py-4 rounded-2xl text-obsidian font-display font-bold text-base sm:text-lg flex items-center justify-center gap-3 select-none">
-          <svg id="dice-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
-          </svg>
-          <span>Roll Another Mod</span>
-        </button>
-
-        <p class="text-xs text-zinc-500 flex items-center gap-2">
-          <span>Press</span>
-          <kbd class="kbd-chip text-zinc-300">Space</kbd>
-          <span>or</span>
-          <kbd class="kbd-chip text-zinc-300">R</kbd>
-          <span>to roll instantly</span>
-        </p>
-      </div>
-    </main>
-
-    <!-- Collapsible Recent Rolls History Tray -->
-    <section id="history-section" class="mt-10 hidden">
-      <button id="history-toggle" type="button" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl glass-pill text-xs font-medium text-zinc-300 hover:text-white transition-colors">
-        <span class="flex items-center gap-2">
-          <svg class="w-4 h-4 text-modrinth" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>Recent Rolls</span>
-          <span id="history-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-zinc-200">0</span>
-        </span>
-        <svg id="history-chevron" class="w-4 h-4 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      <div id="history-tray" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
     </section>
 
-    <!-- Footer -->
-    <footer class="mt-10 pt-4 text-center text-[11px] text-zinc-600 flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3">
-      <span>Powered by the public <a href="https://docs.modrinth.com/" target="_blank" rel="noopener noreferrer" class="text-zinc-400 hover:text-modrinth transition-colors">Modrinth API v2</a></span>
-      <span class="hidden sm:inline">•</span>
-      <span>Not affiliated with Modrinth or Mojang</span>
-    </footer>
-  </div>
+    <div id="notice" class="notice" role="status"></div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
-    <div class="glass-card px-4 py-2.5 rounded-full flex items-center gap-2.5 shadow-2xl border border-modrinth/30">
-      <svg id="toast-icon" class="w-4 h-4 text-modrinth" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-      <span id="toast-msg" class="text-xs font-medium text-white">Link copied to clipboard!</span>
-    </div>
-  </div>
+    <article class="card" id="projectCard" aria-live="polite">
+      <!-- Content injected dynamically -->
+    </article>
+
+    <section class="history-section" id="historySection" style="display: none;">
+      <div class="history-header">
+        <span>Recent Rolls</span>
+        <span id="historyCount">0</span>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <footer>
+      Powered by the public <a href="https://docs.modrinth.com/" target="_blank" rel="noopener">Modrinth API</a> · Unofficial fan-made discovery tool
+    </footer>
+  </main>
 
   <script>
-    /**
-     * Modrinth Roulette — Live Random Minecraft Mod Explorer
-     * Uses public Modrinth API v2: https://api.modrinth.com/v2/search
-     */
+    const state = {
+      type: 'all',
+      loader: 'all',
+      version: 'all',
+      vibe: 'chaos',
+      loading: false,
+      history: [],
+      seenIds: new Set()
+    };
 
-    const API_BASE = 'https://api.modrinth.com/v2/search';
+    const TYPE_LABELS = {
+      mod: 'Mod',
+      resourcepack: 'Resource Pack',
+      datapack: 'Data Pack',
+      shader: 'Shader',
+      modpack: 'Modpack',
+      plugin: 'Plugin'
+    };
 
-    // Curated offline fallback mods in case of rate-limit or network loss
-    const FALLBACK_MODS = [
+    const PLUGIN_LOADERS = new Set(['paper', 'spigot', 'bukkit', 'folia', 'purpur', 'sponge', 'velocity', 'bungeecord', 'waterfall']);
+
+    const VIBE_OPTIONS = [
+      { value: 'chaos', label: 'Total Chaos' },
+      { value: 'popular', label: 'Popular Hits' },
+      { value: 'gems', label: 'Hidden Gems' },
+      { value: 'new', label: 'Brand New' }
+    ];
+
+    const VERSION_PRESETS = [
+      { value: 'all', label: 'Any Version', tag: '' },
+      { value: '26.4', label: '26.4', tag: 'New' },
+      { value: '1.21.4', label: '1.21.4', tag: 'Popular' },
+      { value: '1.21.1', label: '1.21.1', tag: 'Popular' },
+      { value: '1.20.4', label: '1.20.4', tag: '' },
+      { value: '1.20.1', label: '1.20.1', tag: 'Classic' },
+      { value: '1.19.2', label: '1.19.2', tag: '' },
+      { value: '1.18.2', label: '1.18.2', tag: '' },
+      { value: '1.16.5', label: '1.16.5', tag: '' },
+      { value: '1.12.2', label: '1.12.2', tag: '' },
+      { value: '1.8.9', label: '1.8.9', tag: '' }
+    ];
+
+    const LOADER_OPTIONS_BY_TYPE = {
+      mod: {
+        label: 'Loader',
+        options: [
+          { value: 'all', label: 'Any' },
+          { value: 'fabric', label: 'Fabric' },
+          { value: 'forge', label: 'Forge' },
+          { value: 'neoforge', label: 'NeoForge' },
+          { value: 'quilt', label: 'Quilt' }
+        ]
+      },
+      modpack: {
+        label: 'Loader',
+        options: [
+          { value: 'all', label: 'Any' },
+          { value: 'fabric', label: 'Fabric' },
+          { value: 'forge', label: 'Forge' },
+          { value: 'neoforge', label: 'NeoForge' },
+          { value: 'quilt', label: 'Quilt' }
+        ]
+      },
+      shader: {
+        label: 'Loader',
+        options: [
+          { value: 'all', label: 'Any' },
+          { value: 'canvas', label: 'Canvas' },
+          { value: 'iris', label: 'Iris' },
+          { value: 'optifine', label: 'OptiFine' },
+          { value: 'vanilla', label: 'Shader vanilla' }
+        ]
+      },
+      plugin: {
+        label: 'Loader',
+        options: [
+          { value: 'all', label: 'Any' },
+          { value: 'paper', label: 'Paper' },
+          { value: 'spigot', label: 'Spigot' },
+          { value: 'bukkit', label: 'Bukkit' },
+          { value: 'folia', label: 'Folia' },
+          { value: 'purpur', label: 'Purpur' },
+          { value: 'sponge', label: 'Sponge' }
+        ]
+      }
+    };
+
+    const FALLBACK_PROJECTS = [
       {
-        project_id: 'AANobbMI',
+        project_id: 'fallback-sodium',
         slug: 'sodium',
+        project_type: 'mod',
+        display_type: 'mod',
         title: 'Sodium',
         author: 'jellysquid3',
-        description: 'The fastest and most compatible rendering optimization mod for Minecraft, greatly improving frame rates and reducing micro-stutter.',
-        downloads: 68500000,
-        follows: 42100,
-        date_modified: '2026-11-18T10:00:00Z',
-        license: 'LGPL-3.0-only',
-        categories: ['fabric', 'neoforge', 'optimization'],
-        client_side: 'required',
-        server_side: 'unsupported',
-        icon_url: 'https://cdn.modrinth.com/data/AANobbMI/icon.png',
-        versions: ['1.21.4', '1.21.1', '1.20.4'],
-        featured_gallery: null,
-        gallery: []
+        description: 'The fastest and most compatible rendering optimization mod for Minecraft. Now available for both Fabric and NeoForge.',
+        downloads: 52000000,
+        follows: 42000,
+        categories: ['optimization', 'fabric', 'neoforge'],
+        icon_url: '',
+        gallery: [],
+        date_modified: '2026-01-10T00:00:00Z'
       },
       {
-        project_id: 'LNytGWDc',
-        slug: 'create',
-        title: 'Create',
-        author: 'simibubi',
-        description: 'Aesthetic Technology that empowers the Player with kinetic contraptions, gears, belts, trains, and intricate automation.',
-        downloads: 34200000,
-        follows: 38900,
-        date_modified: '2026-12-01T15:30:00Z',
-        license: 'MIT',
-        categories: ['forge', 'neoforge', 'technology', 'decoration'],
-        client_side: 'required',
-        server_side: 'required',
-        icon_url: 'https://cdn.modrinth.com/data/LNytGWDc/icon.png',
-        versions: ['1.21.1', '1.20.1'],
-        featured_gallery: null,
-        gallery: []
-      },
-      {
-        project_id: 'YL57xq9U',
+        project_id: 'fallback-iris',
         slug: 'iris',
+        project_type: 'mod',
+        display_type: 'mod',
         title: 'Iris Shaders',
         author: 'coderbot',
-        description: 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs and Sodium.',
-        downloads: 52100000,
-        follows: 31500,
-        date_modified: '2026-12-04T08:15:00Z',
-        license: 'LGPL-3.0-only',
-        categories: ['fabric', 'neoforge', 'quilt', 'optimization'],
-        client_side: 'required',
-        server_side: 'unsupported',
-        icon_url: 'https://cdn.modrinth.com/data/YL57xq9U/icon.png',
-        versions: ['1.21.4', '1.21.1'],
-        featured_gallery: null,
-        gallery: []
+        description: 'A modern shaders mod for Minecraft intended to be compatible with existing OptiFine shader packs.',
+        downloads: 34000000,
+        follows: 28000,
+        categories: ['optimization', 'graphics', 'fabric'],
+        icon_url: '',
+        gallery: [],
+        date_modified: '2026-01-15T00:00:00Z'
       },
       {
-        project_id: 'P7dR8mSH',
-        slug: 'fabric-api',
-        title: 'Fabric API',
-        author: 'modmuss50',
-        description: 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.',
-        downloads: 95000000,
-        follows: 49200,
-        date_modified: '2026-12-10T12:00:00Z',
-        license: 'Apache-2.0',
-        categories: ['fabric', 'library'],
-        client_side: 'optional',
-        server_side: 'optional',
-        icon_url: 'https://cdn.modrinth.com/data/P7dR8mSH/icon.png',
-        versions: ['1.21.4', '1.21.1'],
-        featured_gallery: null,
-        gallery: []
+        project_id: 'fallback-complementary',
+        slug: 'complementary-reimagined',
+        project_type: 'shader',
+        display_type: 'shader',
+        title: 'Complementary Reimagined',
+        author: 'EminGTR',
+        description: 'Preserving the elements of Minecraft with exceptional quality, detail, and performance.',
+        downloads: 21000000,
+        follows: 19500,
+        categories: ['realistic', 'vanilla-like', 'iris', 'optifine'],
+        icon_url: '',
+        gallery: [],
+        date_modified: '2026-01-05T00:00:00Z'
       },
       {
-        project_id: 'gvQqBUqZ',
-        slug: 'lithium',
-        title: 'Lithium',
-        author: 'jellysquid3',
-        description: 'No-compromises game logic optimization mod for Minecraft that improves server tick times without changing vanilla mechanics.',
-        downloads: 46800000,
-        follows: 29400,
-        date_modified: '2026-11-28T19:45:00Z',
-        license: 'LGPL-3.0-only',
-        categories: ['fabric', 'neoforge', 'quilt', 'optimization'],
-        client_side: 'optional',
-        server_side: 'required',
-        icon_url: 'https://cdn.modrinth.com/data/gvQqBUqZ/icon.png',
-        versions: ['1.21.4', '1.21.1'],
-        featured_gallery: null,
-        gallery: []
+        project_id: 'fallback-fresh-animations',
+        slug: 'fresh-animations',
+        project_type: 'resourcepack',
+        display_type: 'resourcepack',
+        title: 'Fresh Animations',
+        author: 'FreshLX',
+        description: 'Make your game like the trailers! Dynamic animated entities to freshen your Minecraft experience.',
+        downloads: 18500000,
+        follows: 16200,
+        categories: ['entities', 'vanilla-like', '16x'],
+        icon_url: '',
+        gallery: [],
+        date_modified: '2026-01-12T00:00:00Z'
       }
     ];
 
-    // App State
-    const state = {
-      selectedLoader: 'any',
-      selectedVibe: 'chaos',
-      currentMod: null,
-      history: [],
-      rollCount: 0,
-      isLoading: false,
-      historyOpen: true,
-      offlineMode: false
-    };
+    const cardEl = document.getElementById('projectCard');
+    const rollBtn = document.getElementById('rollBtn');
+    const noticeEl = document.getElementById('notice');
 
-    // DOM Elements
-    const el = {
-      skeleton: document.getElementById('skeleton-card'),
-      card: document.getElementById('mod-card'),
-      btnRoll: document.getElementById('btn-roll'),
-      diceIcon: document.getElementById('dice-icon'),
-      btnCopy: document.getElementById('btn-copy-link'),
-      btnView: document.getElementById('btn-view-modrinth'),
-      vibeSelect: document.getElementById('vibe-select'),
-      loaderButtons: document.querySelectorAll('.filter-loader-btn'),
-      statusDot: document.getElementById('status-dot'),
-      statusText: document.getElementById('status-text'),
-      rollCountNum: document.getElementById('roll-count-num'),
-      bannerContainer: document.getElementById('mod-banner-container'),
-      bannerImg: document.getElementById('mod-banner-img'),
-      iconImg: document.getElementById('mod-icon'),
-      iconFallback: document.getElementById('mod-icon-fallback'),
-      clientServer: document.getElementById('mod-client-server'),
-      idChip: document.getElementById('mod-id-chip'),
-      title: document.getElementById('mod-title'),
-      author: document.getElementById('mod-author'),
-      authorLink: document.getElementById('mod-author-link'),
-      description: document.getElementById('mod-description'),
-      statDownloads: document.getElementById('stat-downloads'),
-      statFollowers: document.getElementById('stat-followers'),
-      statUpdated: document.getElementById('stat-updated'),
-      statLicense: document.getElementById('stat-license'),
-      tags: document.getElementById('mod-tags'),
-      galleryStripWrap: document.getElementById('mod-gallery-strip-wrap'),
-      galleryStrip: document.getElementById('mod-gallery-strip'),
-      latestMc: document.getElementById('mod-latest-mc'),
-      historySection: document.getElementById('history-section'),
-      historyToggle: document.getElementById('history-toggle'),
-      historyTray: document.getElementById('history-tray'),
-      historyCount: document.getElementById('history-count'),
-      historyChevron: document.getElementById('history-chevron'),
-      toast: document.getElementById('toast'),
-      toastMsg: document.getElementById('toast-msg'),
-      toastIcon: document.getElementById('toast-icon'),
-    };
+    const loaderDropdown = document.getElementById('loaderDropdown');
+    const loaderTrigger = document.getElementById('loaderTrigger');
+    const loaderLabelEl = document.getElementById('loaderLabel');
+    const loaderValueEl = document.getElementById('loaderValue');
+    const loaderMenu = document.getElementById('loaderMenu');
 
-    // Tag color styles for loaders & popular categories
-    const TAG_STYLES = {
-      fabric: { dot: '#dbb68f', bg: 'rgba(219, 182, 143, 0.12)', border: 'rgba(219, 182, 143, 0.3)', text: '#ecd2b3' },
-      forge: { dot: '#6b9be2', bg: 'rgba(107, 155, 226, 0.12)', border: 'rgba(107, 155, 226, 0.3)', text: '#a3c4f3' },
-      neoforge: { dot: '#f08c4b', bg: 'rgba(240, 140, 75, 0.12)', border: 'rgba(240, 140, 75, 0.3)', text: '#f6b88e' },
-      quilt: { dot: '#b68ef0', bg: 'rgba(182, 142, 240, 0.12)', border: 'rgba(182, 142, 240, 0.3)', text: '#d4bbf7' },
-      optimization: { dot: '#1bd96a', bg: 'rgba(27, 217, 106, 0.1)', border: 'rgba(27, 217, 106, 0.25)', text: '#7eeaa8' },
-      magic: { dot: '#e879f9', bg: 'rgba(232, 121, 249, 0.1)', border: 'rgba(232, 121, 249, 0.25)', text: '#f3b7fc' },
-      technology: { dot: '#38bdf8', bg: 'rgba(56, 189, 248, 0.1)', border: 'rgba(56, 189, 248, 0.25)', text: '#99dcfa' },
-      adventure: { dot: '#fbbf24', bg: 'rgba(251, 191, 36, 0.1)', border: 'rgba(251, 191, 36, 0.25)', text: '#fcd97a' },
-    };
+    const versionCombo = document.getElementById('versionCombo');
+    const versionInput = document.getElementById('versionInput');
+    const versionToggle = document.getElementById('versionToggle');
+    const versionMenu = document.getElementById('versionMenu');
 
-    // Format large numbers cleanly (e.g., 12.4M, 43.2K)
-    function formatCompactNumber(num) {
-      if (num == null || isNaN(num)) return '0';
-      if (num >= 1_000_000) return (num / 1_000_000).toFixed(num >= 10_000_000 ? 1 : 2).replace(/\.0$/, '') + 'M';
-      if (num >= 1_000) return (num / 1_000).toFixed(num >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'K';
-      return String(num);
-    }
+    const vibeDropdown = document.getElementById('vibeDropdown');
+    const vibeTrigger = document.getElementById('vibeTrigger');
+    const vibeValueEl = document.getElementById('vibeValue');
+    const vibeMenu = document.getElementById('vibeMenu');
 
-    // Relative time helper (e.g., "3 days ago")
-    function timeAgo(isoDate) {
-      if (!isoDate) return 'Unknown';
-      const diffMs = Date.now() - new Date(isoDate).getTime();
-      const mins = Math.floor(diffMs / 60000);
-      if (mins < 60) return `${Math.max(1, mins)}m ago`;
-      const hrs = Math.floor(mins / 60);
-      if (hrs < 24) return `${hrs}h ago`;
-      const days = Math.floor(hrs / 24);
-      if (days < 30) return `${days}d ago`;
-      const months = Math.floor(days / 30);
-      if (months < 12) return `${months}mo ago`;
-      const years = Math.floor(months / 12);
-      return `${years}y ago`;
-    }
+    const historySection = document.getElementById('historySection');
+    const historyList = document.getElementById('historyList');
+    const historyCount = document.getElementById('historyCount');
 
-    // Deterministic pastel gradient for fallback icon monogram
-    function getMonogramGradient(str) {
-      let hash = 0;
-      for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
-      const hue1 = Math.abs(hash % 360);
-      const hue2 = (hue1 + 48) % 360;
-      return `linear-gradient(135deg, hsl(${hue1}, 65%, 38%), hsl(${hue2}, 70%, 22%))`;
-    }
-
-    // Format client/server compatibility label
-    function formatEnvLabel(client, server) {
-      if (client === 'required' && server === 'required') return 'Client & Server';
-      if (client === 'required' && server === 'unsupported') return 'Client-side';
-      if (client === 'unsupported' && server === 'required') return 'Server-side';
-      if (client === 'optional' || server === 'optional') return 'Client / Server';
-      return 'Minecraft Mod';
-    }
-
-    // Show toast notification
-    let toastTimer = null;
-    function showToast(message, isError = false) {
-      el.toastMsg.textContent = message;
-      el.toastIcon.className = isError ? 'w-4 h-4 text-amber-400' : 'w-4 h-4 text-modrinth';
-      el.toast.classList.remove('opacity-0', 'translate-y-4');
-      el.toast.classList.add('opacity-100', 'translate-y-0');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.toast.classList.remove('opacity-100', 'translate-y-0');
-        el.toast.classList.add('opacity-0', 'translate-y-4');
-      }, 2400);
-    }
-
-    // Set online/offline status badge
-    function setApiStatus(isOffline) {
-      state.offlineMode = isOffline;
-      if (isOffline) {
-        el.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
-        el.statusText.textContent = 'Offline Fallback';
-      } else {
-        el.statusDot.className = 'w-2 h-2 rounded-full bg-modrinth animate-pulse shadow-[0_0_8px_#1bd96a]';
-        el.statusText.textContent = 'Live API';
-      }
-    }
-
-    // Build Modrinth search URL based on current loader + vibe
-    function buildSearchUrl(offsetOverride = null) {
-      const facets = [['project_type:mod']];
-      if (state.selectedLoader !== 'any') {
-        facets.push([`categories:${state.selectedLoader}`]);
-      }
-
-      let index = 'relevance';
-      let maxOffset = 1500;
-
-      if (state.selectedVibe === 'popular') {
-        index = 'downloads';
-        maxOffset = 250;
-      } else if (state.selectedVibe === 'gems') {
-        index = 'follows';
-        maxOffset = 2200;
-      } else if (state.selectedVibe === 'newest') {
-        index = 'newest';
-        maxOffset = 400;
-      } else {
-        // Total chaos: pick a random sort order & wide offset
-        const indices = ['relevance', 'downloads', 'follows', 'newest', 'updated'];
-        index = indices[Math.floor(Math.random() * indices.length)];
-        maxOffset = index === 'downloads' ? 1800 : 1200;
-      }
-
-      const offset = offsetOverride !== null ? offsetOverride : Math.floor(Math.random() * maxOffset);
-      const params = new URLSearchParams({
-        facets: JSON.stringify(facets),
-        index,
-        limit: '20',
-        offset: String(offset),
+    function closeAllMenus(except = null) {
+      [loaderDropdown, versionCombo, vibeDropdown].forEach((el) => {
+        if (el !== except) el.classList.remove('open');
       });
-
-      return `${API_BASE}?${params.toString()}`;
     }
 
-    // Fetch a random mod from Modrinth API (with graceful fallback/retry)
-    async function rollRandomMod() {
-      if (state.isLoading) return;
-      state.isLoading = true;
-      el.btnRoll.disabled = true;
+    function renderLoaderDropdown() {
+      const config = LOADER_OPTIONS_BY_TYPE[state.type];
+      state.loader = 'all';
 
-      // Spin dice icon
-      el.diceIcon.classList.remove('spin-dice');
-      void el.diceIcon.offsetWidth;
-      el.diceIcon.classList.add('spin-dice');
-
-      // Show skeleton
-      el.card.classList.add('hidden');
-      el.skeleton.classList.remove('hidden');
-
-      let chosenMod = null;
-
-      try {
-        let res = await fetch(buildSearchUrl());
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let data = await res.json();
-
-        // Retry with offset 0 if random offset landed past total_hits
-        if (!data.hits || data.hits.length === 0) {
-          res = await fetch(buildSearchUrl(0));
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          data = await res.json();
-        }
-
-        if (data.hits && data.hits.length > 0) {
-          const hits = data.hits;
-          // Prefer mods not equal to current mod
-          const candidates = state.currentMod
-            ? hits.filter(h => h.project_id !== state.currentMod.project_id)
-            : hits;
-          const pool = candidates.length > 0 ? candidates : hits;
-          chosenMod = pool[Math.floor(Math.random() * pool.length)];
-          setApiStatus(false);
-        } else {
-          throw new Error('Empty result set');
-        }
-      } catch (err) {
-        console.warn('Modrinth API fetch failed, using fallback list:', err);
-        setApiStatus(true);
-        const pool = FALLBACK_MODS.filter(m => !state.currentMod || m.project_id !== state.currentMod.project_id);
-        chosenMod = pool[Math.floor(Math.random() * pool.length)] || FALLBACK_MODS[0];
-        showToast('API busy — showing offline fallback mod', true);
-      }
-
-      // Slight delay so skeleton shimmer feels intentional & silky
-      setTimeout(() => {
-        displayMod(chosenMod, true);
-        state.isLoading = false;
-        el.btnRoll.disabled = false;
-      }, 220);
-    }
-
-    // Render mod data into the showcase card
-    function displayMod(mod, addToHistory = false) {
-      if (!mod) return;
-      state.currentMod = mod;
-
-      if (addToHistory) {
-        state.rollCount++;
-        el.rollCountNum.textContent = state.rollCount;
-
-        // Add to front of history (avoid duplicates by project_id)
-        state.history = [mod, ...state.history.filter(m => m.project_id !== mod.project_id)].slice(0, 9);
-        renderHistory();
-      }
-
-      // Banner / featured gallery backdrop
-      const bannerUrl = mod.featured_gallery || (Array.isArray(mod.gallery) && mod.gallery[0]);
-      if (bannerUrl) {
-        el.bannerImg.src = bannerUrl;
-        el.bannerImg.onerror = () => el.bannerContainer.classList.add('hidden');
-        el.bannerContainer.classList.remove('hidden');
-      } else {
-        el.bannerContainer.classList.add('hidden');
-      }
-
-      // Icon with stylish fallback monogram
-      const initials = (mod.title || 'M').trim().slice(0, 2).toUpperCase();
-      el.iconFallback.textContent = initials;
-      el.iconFallback.style.background = getMonogramGradient(mod.title || mod.slug);
-
-      if (mod.icon_url) {
-        el.iconImg.classList.add('hidden');
-        el.iconFallback.classList.remove('hidden');
-        el.iconImg.src = mod.icon_url;
-        el.iconImg.alt = `${mod.title} icon`;
-        el.iconImg.onload = () => {
-          el.iconImg.classList.remove('hidden');
-          el.iconFallback.classList.add('hidden');
-        };
-        el.iconImg.onerror = () => {
-          el.iconImg.classList.add('hidden');
-          el.iconFallback.classList.remove('hidden');
-        };
-      } else {
-        el.iconImg.classList.add('hidden');
-        el.iconFallback.classList.remove('hidden');
-      }
-
-      // Basic Text & Meta
-      el.title.textContent = mod.title || 'Untitled Mod';
-      el.author.textContent = mod.author || 'Unknown Author';
-      el.authorLink.href = mod.author ? `https://modrinth.com/user/${encodeURIComponent(mod.author)}` : '#';
-      el.description.textContent = mod.description || 'No description provided for this mod.';
-      el.clientServer.textContent = formatEnvLabel(mod.client_side, mod.server_side);
-      el.idChip.textContent = `#${mod.project_id || mod.slug}`;
-
-      // Stats
-      el.statDownloads.textContent = formatCompactNumber(mod.downloads);
-      el.statFollowers.textContent = formatCompactNumber(mod.follows);
-      el.statUpdated.textContent = timeAgo(mod.date_modified);
-      el.statLicense.textContent = mod.license || 'All Rights Reserved';
-
-      // Latest Minecraft version
-      const versions = Array.isArray(mod.versions) ? mod.versions : [];
-      el.latestMc.textContent = versions.length > 0 ? versions[versions.length - 1] : 'Various';
-
-      // Tags (loaders + categories)
-      el.tags.innerHTML = '';
-      const rawTags = [...new Set([...(mod.categories || [])])];
-      if (rawTags.length === 0) {
-        rawTags.push('mod');
-      }
-      rawTags.slice(0, 10).forEach(tag => {
-        const key = tag.toLowerCase();
-        const style = TAG_STYLES[key] || {
-          dot: '#9ca3af',
-          bg: 'rgba(255, 255, 255, 0.04)',
-          border: 'rgba(255, 255, 255, 0.1)',
-          text: '#d1d5db'
-        };
-
-        const chip = document.createElement('span');
-        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium capitalize';
-        chip.style.backgroundColor = style.bg;
-        chip.style.border = `1px solid ${style.border}`;
-        chip.style.color = style.text;
-        chip.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background-color: ${style.dot}"></span>${tag.replace(/-/g, ' ')}`;
-        el.tags.appendChild(chip);
-      });
-
-      // Gallery strip (if >= 2 images)
-      const gallery = Array.isArray(mod.gallery) ? mod.gallery.filter(Boolean) : [];
-      if (gallery.length >= 2) {
-        el.galleryStrip.innerHTML = '';
-        gallery.slice(0, 6).forEach(imgUrl => {
-          const thumb = document.createElement('a');
-          thumb.href = imgUrl;
-          thumb.target = '_blank';
-          thumb.rel = 'noopener noreferrer';
-          thumb.className = 'block shrink-0 w-36 h-20 rounded-xl overflow-hidden border border-white/10 hover:border-modrinth/60 transition-colors bg-black/40';
-          thumb.innerHTML = `<img src="${imgUrl}" alt="Gallery preview" class="w-full h-full object-cover hover:scale-105 transition-transform duration-300" loading="lazy" />`;
-          el.galleryStrip.appendChild(thumb);
-        });
-        el.galleryStripWrap.classList.remove('hidden');
-      } else {
-        el.galleryStripWrap.classList.add('hidden');
-      }
-
-      // Action links
-      el.btnView.href = `https://modrinth.com/mod/${encodeURIComponent(mod.slug || mod.project_id)}`;
-
-      // Swap skeleton -> card with reveal animation
-      el.skeleton.classList.add('hidden');
-      el.card.classList.remove('hidden', 'reveal-mod');
-      void el.card.offsetWidth;
-      el.card.classList.add('reveal-mod');
-    }
-
-    // Render Recent Rolls history tray
-    function renderHistory() {
-      if (state.history.length <= 1) {
-        el.historySection.classList.add('hidden');
+      if (!config || config.options.length <= 1) {
+        loaderDropdown.style.display = 'none';
+        loaderMenu.innerHTML = '';
         return;
       }
 
-      el.historySection.classList.remove('hidden');
-      el.historyCount.textContent = state.history.length;
-      el.historyTray.innerHTML = '';
+      loaderDropdown.style.display = 'block';
+      loaderLabelEl.textContent = config.label;
+      loaderValueEl.textContent = config.options[0].label;
 
-      state.history.forEach(item => {
-        const isCurrent = state.currentMod && item.project_id === state.currentMod.project_id;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all border ${
-          isCurrent
-            ? 'bg-modrinth/10 border-modrinth/40'
-            : 'bg-white/[0.03] border-white/[0.07] hover:bg-white/[0.07] hover:border-white/15'
-        }`;
+      loaderMenu.innerHTML = `
+        <div class="cool-menu-label">${escapeHtml(config.label)}</div>
+        ${config.options.map((opt, idx) => `
+          <button class="cool-option ${idx === 0 ? 'active' : ''}" type="button" data-loader="${escapeHtml(opt.value)}">
+            <span>${escapeHtml(opt.label)}</span>
+          </button>
+        `).join('')}
+      `;
 
-        const initials = (item.title || 'M').slice(0, 2).toUpperCase();
-        const iconHtml = item.icon_url
-          ? `<img src="${item.icon_url}" alt="" class="w-9 h-9 rounded-lg object-cover bg-obsidian shrink-0" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-             <div class="w-9 h-9 rounded-lg items-center justify-center font-display font-bold text-xs text-white shrink-0 hidden" style="background:${getMonogramGradient(item.title || '')}">${initials}</div>`
-          : `<div class="w-9 h-9 rounded-lg flex items-center justify-center font-display font-bold text-xs text-white shrink-0" style="background:${getMonogramGradient(item.title || '')}">${initials}</div>`;
-
-        btn.innerHTML = `
-          ${iconHtml}
-          <div class="min-w-0 flex-1">
-            <div class="text-xs font-semibold text-white truncate">${item.title}</div>
-            <div class="text-[11px] text-zinc-400 truncate font-mono">${formatCompactNumber(item.downloads)} dl • ${item.author || 'Unknown'}</div>
-          </div>
-        `;
-
+      loaderMenu.querySelectorAll('.cool-option').forEach((btn) => {
         btn.addEventListener('click', () => {
-          displayMod(item, false);
-          renderHistory();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          state.loader = btn.dataset.loader;
+          loaderValueEl.textContent = btn.textContent.trim();
+          loaderMenu.querySelectorAll('.cool-option').forEach((o) => o.classList.remove('active'));
+          btn.classList.add('active');
+          loaderDropdown.classList.remove('open');
+          rollProject();
         });
-
-        el.historyTray.appendChild(btn);
       });
     }
 
-    // Copy current mod link using execCommand fallback for iFrames
-    function copyCurrentLink() {
-      if (!state.currentMod) return;
-      const url = `https://modrinth.com/mod/${state.currentMod.slug || state.currentMod.project_id}`;
-      const temp = document.createElement('textarea');
-      temp.value = url;
-      temp.style.position = 'fixed';
-      temp.style.opacity = '0';
-      document.body.appendChild(temp);
-      temp.select();
-      try {
-        document.execCommand('copy');
-        showToast('Mod link copied to clipboard!');
-      } catch (err) {
-        showToast('Could not copy link', true);
+    function renderVibeDropdown() {
+      vibeMenu.innerHTML = `
+        <div class="cool-menu-label">Vibe</div>
+        ${VIBE_OPTIONS.map((opt) => `
+          <button class="cool-option ${state.vibe === opt.value ? 'active' : ''}" type="button" data-vibe="${escapeHtml(opt.value)}">
+            <span>${escapeHtml(opt.label)}</span>
+          </button>
+        `).join('')}
+      `;
+
+      vibeMenu.querySelectorAll('.cool-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.vibe = btn.dataset.vibe;
+          vibeValueEl.textContent = btn.textContent.trim();
+          vibeMenu.querySelectorAll('.cool-option').forEach((o) => o.classList.remove('active'));
+          btn.classList.add('active');
+          vibeDropdown.classList.remove('open');
+          rollProject();
+        });
+      });
+    }
+
+    function renderVersionMenu(filterText = '') {
+      const q = filterText.trim().toLowerCase();
+      const matches = VERSION_PRESETS.filter((v) =>
+        !q || v.label.toLowerCase().includes(q) || v.value === 'all'
+      );
+
+      let html = `<div class="version-menu-label">Version</div>`;
+      if (!matches.length) {
+        html += `<div class="version-menu-label" style="color: var(--emerald);">Press Enter to use "${escapeHtml(filterText.trim())}"</div>`;
+      } else {
+        html += matches.map((v) => {
+          const isActive = state.version === v.value;
+          const badge = v.tag ? `<span class="version-tag">${escapeHtml(v.tag)}</span>` : '';
+          return `
+            <button class="version-option ${isActive ? 'active' : ''}" type="button" data-version="${escapeHtml(v.value)}">
+              <span>${escapeHtml(v.label)}</span>
+              ${badge}
+            </button>
+          `;
+        }).join('');
       }
-      document.body.removeChild(temp);
+      versionMenu.innerHTML = html;
+
+      versionMenu.querySelectorAll('.version-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.version;
+          state.version = val;
+          versionInput.value = val === 'all' ? '' : val;
+          versionCombo.classList.remove('open');
+          rollProject();
+        });
+      });
     }
 
-    // Filter pill click listeners
-    el.loaderButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const loader = btn.dataset.loader;
-        if (loader === state.selectedLoader) return;
-        state.selectedLoader = loader;
+    function resolveDisplayType(p) {
+      if (p.display_type) return p.display_type;
+      const cats = Array.isArray(p.categories) ? p.categories.map((c) => c.toLowerCase()) : [];
 
-        el.loaderButtons.forEach(b => {
-          b.className = 'filter-loader-btn px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-white hover:bg-white/[0.08]';
+      if (state.type === 'datapack') return 'datapack';
+      if (state.type === 'plugin') return 'plugin';
+
+      if (p.project_type === 'mod') {
+        if (cats.includes('datapack')) return 'datapack';
+        if (cats.some((c) => PLUGIN_LOADERS.has(c)) && !cats.includes('fabric') && !cats.includes('forge') && !cats.includes('neoforge') && !cats.includes('quilt')) {
+          return 'plugin';
+        }
+      }
+      return p.project_type || 'mod';
+    }
+
+    function formatNumber(n) {
+      if (n == null) return '—';
+      if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (n >= 1_000) return (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+      return n.toLocaleString();
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    function showNotice(msg) {
+      if (!msg) {
+        noticeEl.classList.remove('show');
+        noticeEl.textContent = '';
+        return;
+      }
+      noticeEl.textContent = msg;
+      noticeEl.classList.add('show');
+    }
+
+    function renderSkeleton() {
+      cardEl.innerHTML = `
+        <div class="card-header">
+          <div class="mod-icon skeleton"></div>
+          <div class="mod-meta" style="gap: 10px;">
+            <div class="skeleton" style="height: 28px; width: 55%;"></div>
+            <div class="skeleton" style="height: 16px; width: 30%;"></div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div class="skeleton" style="height: 15px; width: 100%;"></div>
+          <div class="skeleton" style="height: 15px; width: 82%;"></div>
+        </div>
+        <div class="skeleton" style="width:100%; aspect-ratio:16/9; border-radius:14px;"></div>
+        <div class="stats">
+          <div class="stat"><div class="skeleton" style="height:36px;"></div></div>
+          <div class="stat"><div class="skeleton" style="height:36px;"></div></div>
+          <div class="stat"><div class="skeleton" style="height:36px;"></div></div>
+        </div>
+      `;
+    }
+
+    function getProjectUrl(p, displayType) {
+      const pathMap = {
+        mod: 'mod',
+        resourcepack: 'resourcepack',
+        datapack: 'datapack',
+        shader: 'shader',
+        modpack: 'modpack',
+        plugin: 'plugin'
+      };
+      const path = pathMap[displayType] || 'project';
+      return `https://modrinth.com/${path}/${encodeURIComponent(p.slug || p.project_id)}`;
+    }
+
+    function buildGalleryHtml(gallery) {
+      if (!Array.isArray(gallery) || !gallery.length) return '';
+      const first = gallery[0];
+      const thumbs = gallery.length > 1
+        ? `
+          <div class="gallery-thumbs" role="tablist" aria-label="Gallery previews">
+            ${gallery.map((img, idx) => `
+              <button class="gallery-thumb ${idx === 0 ? 'active' : ''}" type="button" data-idx="${idx}" aria-label="Preview image ${idx + 1}">
+                <img src="${escapeHtml(img.url || img.raw_url)}" alt="${escapeHtml(img.title || `Preview ${idx + 1}`)}" loading="lazy" />
+              </button>
+            `).join('')}
+          </div>
+        `
+        : '';
+
+      const caption = first.title || first.description || '';
+      return `
+        <div class="gallery-section">
+          <div class="gallery-main">
+            <img id="galleryMainImg" src="${escapeHtml(first.raw_url || first.url)}" alt="${escapeHtml(caption || 'Project preview')}" />
+            ${caption ? `<div class="gallery-caption" id="galleryCaption">${escapeHtml(caption)}</div>` : `<div class="gallery-caption" id="galleryCaption" style="display:none;"></div>`}
+          </div>
+          ${thumbs}
+        </div>
+      `;
+    }
+
+    function renderProject(p) {
+      const displayType = resolveDisplayType(p);
+      p.display_type = displayType;
+      const typeLabel = TYPE_LABELS[displayType] || displayType || 'Project';
+      const iconHtml = p.icon_url
+        ? `<img class="mod-icon" src="${escapeHtml(p.icon_url)}" alt="${escapeHtml(p.title)} icon" loading="lazy" />`
+        : `<div class="mod-icon" aria-hidden="true">🎲</div>`;
+
+      const knownLoaders = new Set([
+        'fabric', 'forge', 'neoforge', 'quilt',
+        'canvas', 'iris', 'optifine', 'vanilla',
+        'paper', 'spigot', 'bukkit', 'folia', 'purpur', 'sponge',
+        'velocity', 'bungeecord', 'datapack', 'minecraft'
+      ]);
+      const cats = Array.isArray(p.categories) ? p.categories.slice(0, 7) : [];
+      const tagsHtml = cats.map((c) => {
+        const cls = knownLoaders.has(c.toLowerCase()) ? 'tag loader' : 'tag';
+        return `<span class="${cls}">${escapeHtml(c.replace(/-/g, ' '))}</span>`;
+      }).join('');
+
+      const gallery = Array.isArray(p.gallery) ? p.gallery : [];
+      const galleryHtml = buildGalleryHtml(gallery);
+      const url = getProjectUrl(p, displayType);
+
+      cardEl.innerHTML = `
+        <div class="card-header">
+          ${iconHtml}
+          <div class="mod-meta">
+            <div class="mod-title-row">
+              <h2 class="mod-title">${escapeHtml(p.title)}</h2>
+              <span class="type-badge">${escapeHtml(typeLabel)}</span>
+            </div>
+            <p class="mod-author">by <span>${escapeHtml(p.author || 'Unknown')}</span></p>
+          </div>
+        </div>
+
+        <p class="mod-desc">${escapeHtml(p.description || 'No description provided.')}</p>
+
+        ${galleryHtml}
+
+        ${tagsHtml ? `<div class="tags">${tagsHtml}</div>` : ''}
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Downloads</span>
+            <span class="stat-value">${formatNumber(p.downloads)}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Followers</span>
+            <span class="stat-value">${formatNumber(p.follows)}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Updated</span>
+            <span class="stat-value">${formatDate(p.date_modified)}</span>
+          </div>
+        </div>
+
+        <div class="card-actions">
+          <a class="btn-link" href="${url}" target="_blank" rel="noopener">
+            View on Modrinth
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
+          <div class="shortcut-hint">
+            Press <kbd>Space</kbd> or <kbd>R</kbd> to roll
+          </div>
+        </div>
+      `;
+
+      // Wire thumbnail clicks
+      if (gallery.length > 1) {
+        const mainImg = document.getElementById('galleryMainImg');
+        const captionEl = document.getElementById('galleryCaption');
+        cardEl.querySelectorAll('.gallery-thumb').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.idx);
+            const item = gallery[idx];
+            if (!item || !mainImg) return;
+            mainImg.src = item.raw_url || item.url;
+            const cap = item.title || item.description || '';
+            if (captionEl) {
+              captionEl.textContent = cap;
+              captionEl.style.display = cap ? 'block' : 'none';
+            }
+            cardEl.querySelectorAll('.gallery-thumb').forEach((t) => t.classList.remove('active'));
+            btn.classList.add('active');
+          });
         });
-        btn.className = 'filter-loader-btn active px-3 py-1.5 rounded-full text-xs font-medium transition-all border border-modrinth/50 bg-modrinth/15 text-modrinth';
+      }
+    }
 
-        rollRandomMod();
+    function addToHistory(p) {
+      const id = p.project_id || p.slug;
+      state.history = [p, ...state.history.filter((item) => (item.project_id || item.slug) !== id)].slice(0, 8);
+      historyCount.textContent = state.history.length;
+      historySection.style.display = state.history.length ? 'flex' : 'none';
+
+      historyList.innerHTML = state.history.map((item, idx) => {
+        const icon = item.icon_url
+          ? `<img class="history-icon" src="${escapeHtml(item.icon_url)}" alt="" />`
+          : `<div class="history-icon" style="display:grid;place-items:center;font-size:0.95rem;">🎲</div>`;
+        const typeLabel = TYPE_LABELS[item.display_type || item.project_type] || item.project_type || 'Project';
+        return `
+          <button class="history-item" data-index="${idx}" type="button">
+            ${icon}
+            <div class="history-info">
+              <span class="history-title">${escapeHtml(item.title)}</span>
+              <span class="history-sub">${escapeHtml(typeLabel)}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      historyList.querySelectorAll('.history-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = state.history[Number(btn.dataset.index)];
+          if (item) renderProject(item);
+        });
       });
+    }
+
+    function buildFacets() {
+      const facets = [];
+      if (state.type !== 'all') {
+        facets.push([`project_type:${state.type}`]);
+      }
+      if (state.loader !== 'all') {
+        facets.push([`categories:${state.loader}`]);
+      }
+      if (state.version !== 'all') {
+        facets.push([`versions:${state.version}`]);
+      }
+      return facets;
+    }
+
+    function getSortIndex() {
+      switch (state.vibe) {
+        case 'popular': return 'downloads';
+        case 'new': return 'newest';
+        case 'gems': return 'relevance';
+        default: return 'relevance';
+      }
+    }
+
+    async function enrichGallery(project) {
+      if (!project || !project.project_id || project.project_id.startsWith('fallback-')) return project;
+      try {
+        const res = await fetch(`https://api.modrinth.com/v2/project/${encodeURIComponent(project.project_id)}`);
+        if (!res.ok) return project;
+        const details = await res.json();
+        if (Array.isArray(details.gallery) && details.gallery.length) {
+          // Put featured image first, then sort by ordering
+          project.gallery = [...details.gallery].sort((a, b) => {
+            if (Boolean(b.featured) !== Boolean(a.featured)) return b.featured ? 1 : -1;
+            return (a.ordering || 0) - (b.ordering || 0);
+          });
+        } else if (Array.isArray(project.gallery) && project.gallery.length) {
+          project.gallery = project.gallery.map((url) => (typeof url === 'string' ? { url, raw_url: url } : url));
+        }
+      } catch {
+        // Keep search result gallery fallback silently
+      }
+      return project;
+    }
+
+    async function rollProject() {
+      if (state.loading) return;
+      state.loading = true;
+      rollBtn.disabled = true;
+      rollBtn.classList.add('spinning');
+      showNotice('');
+      renderSkeleton();
+
+      const facets = buildFacets();
+      const index = getSortIndex();
+
+      const baseParams = new URLSearchParams({
+        limit: '1',
+        index
+      });
+      if (facets.length) {
+        baseParams.set('facets', JSON.stringify(facets));
+      }
+
+      try {
+        const probeRes = await fetch(`https://api.modrinth.com/v2/search?${baseParams.toString()}`);
+        if (!probeRes.ok) throw new Error(`HTTP ${probeRes.status}`);
+        const probeData = await probeRes.json();
+        const totalHits = probeData.total_hits || 0;
+
+        if (totalHits === 0) {
+          showNotice('No projects matched that exact filter combination. Try clearing the version or loader filter.');
+          renderProject({
+            project_id: 'none',
+            slug: '',
+            project_type: state.type === 'all' ? 'mod' : state.type,
+            display_type: state.type === 'all' ? 'mod' : state.type,
+            title: 'No exact match found',
+            author: 'Modrinth Roulette',
+            description: 'That combination of Project Type, Loader, and Version returned 0 results on Modrinth. Try relaxing one of your filters and rolling again!',
+            downloads: 0,
+            follows: 0,
+            categories: [],
+            gallery: []
+          });
+          return;
+        }
+
+        const limit = 20;
+        let maxOffset = Math.min(Math.max(0, totalHits - limit), 10000);
+        let minOffset = 0;
+
+        if (state.vibe === 'popular') {
+          maxOffset = Math.min(maxOffset, 150);
+        } else if (state.vibe === 'new') {
+          maxOffset = Math.min(maxOffset, 100);
+        } else if (state.vibe === 'gems' && totalHits > 200) {
+          minOffset = Math.min(200, maxOffset);
+        }
+
+        const offset = Math.floor(Math.random() * (maxOffset - minOffset + 1)) + minOffset;
+
+        const searchParams = new URLSearchParams({
+          limit: String(limit),
+          offset: String(offset),
+          index
+        });
+        if (facets.length) {
+          searchParams.set('facets', JSON.stringify(facets));
+        }
+
+        const res = await fetch(`https://api.modrinth.com/v2/search?${searchParams.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const hits = data.hits || [];
+
+        if (!hits.length) throw new Error('Empty result set');
+
+        const unseen = hits.filter((h) => !state.seenIds.has(h.project_id));
+        const pool = unseen.length ? unseen : hits;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+
+        // Normalize string gallery urls from search endpoint while loading rich details
+        if (Array.isArray(pick.gallery)) {
+          pick.gallery = pick.gallery.map((g) => (typeof g === 'string' ? { url: g, raw_url: g } : g));
+        }
+
+        await enrichGallery(pick);
+
+        state.seenIds.add(pick.project_id);
+        renderProject(pick);
+        addToHistory(pick);
+      } catch (err) {
+        showNotice('Could not reach Modrinth API—showing an offline sample instead.');
+        const filteredFallback = state.type === 'all'
+          ? FALLBACK_PROJECTS
+          : FALLBACK_PROJECTS.filter((p) => p.project_type === state.type);
+        const pool = filteredFallback.length ? filteredFallback : FALLBACK_PROJECTS;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        renderProject(pick);
+        addToHistory(pick);
+      } finally {
+        state.loading = false;
+        rollBtn.disabled = false;
+        setTimeout(() => rollBtn.classList.remove('spinning'), 350);
+      }
+    }
+
+    // Event Listeners: Project Type Pills
+    document.getElementById('typePills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.pill');
+      if (!btn) return;
+      document.querySelectorAll('#typePills .pill').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      state.type = btn.dataset.type;
+      closeAllMenus();
+      renderLoaderDropdown();
+      rollProject();
     });
 
-    // Vibe dropdown listener
-    el.vibeSelect.addEventListener('change', e => {
-      state.selectedVibe = e.target.value;
-      rollRandomMod();
+    // Loader Dropdown Events
+    loaderTrigger.addEventListener('click', () => {
+      const isOpen = loaderDropdown.classList.toggle('open');
+      loaderTrigger.setAttribute('aria-expanded', String(isOpen));
+      closeAllMenus(isOpen ? loaderDropdown : null);
     });
 
-    // Roll button & Copy button listeners
-    el.btnRoll.addEventListener('click', rollRandomMod);
-    el.btnCopy.addEventListener('click', copyCurrentLink);
-
-    // Collapsible History Tray toggle
-    el.historyToggle.addEventListener('click', () => {
-      state.historyOpen = !state.historyOpen;
-      el.historyTray.classList.toggle('hidden', !state.historyOpen);
-      el.historyChevron.style.transform = state.historyOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+    // Vibe Dropdown Events
+    vibeTrigger.addEventListener('click', () => {
+      const isOpen = vibeDropdown.classList.toggle('open');
+      vibeTrigger.setAttribute('aria-expanded', String(isOpen));
+      closeAllMenus(isOpen ? vibeDropdown : null);
     });
 
-    // Keyboard shortcuts (Space or R to roll)
-    window.addEventListener('keydown', e => {
-      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    // Version Combobox Events
+    versionToggle.addEventListener('click', () => {
+      const isOpen = versionCombo.classList.toggle('open');
+      closeAllMenus(isOpen ? versionCombo : null);
+      if (isOpen) renderVersionMenu(versionInput.value);
+    });
 
+    versionInput.addEventListener('focus', () => {
+      versionCombo.classList.add('open');
+      closeAllMenus(versionCombo);
+      renderVersionMenu(versionInput.value);
+    });
+
+    versionInput.addEventListener('input', () => {
+      const raw = versionInput.value.trim();
+      state.version = raw || 'all';
+      renderVersionMenu(raw);
+    });
+
+    versionInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const raw = versionInput.value.trim();
+        state.version = raw || 'all';
+        versionCombo.classList.remove('open');
+        rollProject();
+      } else if (e.key === 'Escape') {
+        versionCombo.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.cool-dropdown') && !e.target.closest('.version-combo')) {
+        closeAllMenus();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllMenus();
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space' || e.key.toLowerCase() === 'r') {
         e.preventDefault();
-        rollRandomMod();
+        rollProject();
       }
     });
 
-    // Kick off first roll on load
-    window.addEventListener('DOMContentLoaded', () => {
-      rollRandomMod();
-    });
+    rollBtn.addEventListener('click', rollProject);
+
+    // Initialize
+    renderLoaderDropdown();
+    renderVibeDropdown();
+    renderVersionMenu();
+    rollProject();
   </script>
 </body>
 </html>
