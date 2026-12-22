@@ -1,4 +1,3 @@
-```markdown
 # 🎲 Modrinth Roulette
 
 A fast, zero-dependency, single-file web app for discovering random Minecraft projects—mods, resource packs, data packs, shaders, modpacks, and plugins—straight from the live [Modrinth API](https://docs.modrinth.com/).
@@ -49,5 +48,3 @@ Modrinth Roulette is an unofficial fan-made discovery tool and is not affiliated
 ## 📄 License
 
 This project is open source and available under the [MIT License](LICENSE).
-
-```
